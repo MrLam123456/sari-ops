@@ -261,6 +261,21 @@ async function enforceRelocate(list) {
     BIG.at = 0; sampleDisk();
   }
 }
+// Mở app MỘT LẦN theo lệnh PC 1 (enforce.<máy>.launch = [{tag, exe, args?}]): exe là đường dẫn .exe tuyệt đối (cho phép * ở tên thư mục).
+async function enforceLaunch(list) {
+  for (const x of (Array.isArray(list) ? list : []).slice(0, 5)) {
+    if (!x || !/^[\w-]{1,40}$/.test(String(x.tag)) || typeof x.exe !== "string" || !/^[A-Z]:\\[\w .\\()*-]+\.exe$/i.test(x.exe) || x.exe.includes("..")) continue;
+    const mark = path.join(__dirname, "launch-" + x.tag + ".done");
+    if (fs.existsSync(mark)) continue;
+    fs.writeFileSync(mark, new Date().toISOString());
+    const args = Array.isArray(x.args) ? x.args.filter(a => typeof a === "string" && /^[\w .:=\/-]{1,80}$/.test(a)).slice(0, 8) : [];
+    const q = v => "'" + String(v).replace(/'/g, "''") + "'";
+    const o = (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ErrorActionPreference='SilentlyContinue';" +
+      "$e=Get-ChildItem -Path " + q(x.exe) + " -File | Select-Object -First 1; if(-not $e){ 'khong thay ' + " + q(x.exe) + "; return };" +
+      "$a=@(" + args.map(q).join(",") + "); if($a.Count){ Start-Process -FilePath $e.FullName -WorkingDirectory $e.DirectoryName -ArgumentList $a } else { Start-Process -FilePath $e.FullName -WorkingDirectory $e.DirectoryName }; 'da mo ' + $e.FullName"], 60000)).trim();
+    enfLog(`mở app [${x.tag}]: ${o || "không có kết quả"}`);
+  }
+}
 async function enforcePrune(list) {
   const ok = (Array.isArray(list) ? list : []).filter(x => x && typeof x.path === "string" && /^[\w .\\-]+$/.test(x.path) && !x.path.includes("..") && +x.days >= 3).slice(0, 10);
   if (!ok.length) return;
@@ -293,6 +308,7 @@ async function enforce(cfg) {
     }
   }
   if (rule && rule[1] && typeof rule[1].cleanup === "string") enforceCleanup(rule[1].cleanup, rule[1].cleanupPaths).catch(e => enfLog("lỗi dọn rác: " + e.message));
+  if (rule && rule[1] && Array.isArray(rule[1].launch)) enforceLaunch(rule[1].launch).catch(e => enfLog("lỗi mở app: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].relocate)) enforceRelocate(rule[1].relocate).catch(e => enfLog("lỗi chuyển thư mục: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].prune)) enforcePrune(rule[1].prune).catch(e => enfLog("lỗi tỉa: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].install)) await enforceInstall(cfg, rule[1].install).catch(e => enfLog("lỗi cài đặt: " + e.message));
