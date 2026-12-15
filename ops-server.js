@@ -18,13 +18,22 @@ const asArr = v => v == null ? [] : Array.isArray(v) ? v : [v];
 // Báo cáo thư mục lớn (chỉ đọc) cho /bigdirs
 const BIG = { busy: false, at: 0, dirs: [] };
 const BIG_PS = `$ErrorActionPreference='SilentlyContinue'
-$global:big=@()
-function Sz($p){ $s=[long]0; $st=New-Object System.Collections.Stack; $st.Push([IO.DirectoryInfo]$p); while($st.Count){ $d=$st.Pop(); try{ foreach($f in $d.EnumerateFiles()){ $s+=$f.Length; if($f.Length -gt 2GB){ $global:big+=@{p=$f.FullName;gb=[math]::Round($f.Length/1GB,2);f=1} } } }catch{}; try{ foreach($x in $d.EnumerateDirectories()){ if(-not ($x.Attributes -band [IO.FileAttributes]::ReparsePoint)){ $st.Push($x) } } }catch{} }; $s }
-$r=@(); $lvl=@(Get-ChildItem 'C:\\' -Directory -Force | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | ForEach-Object FullName)
-for($depth=1; $depth -le 5 -and $lvl.Count; $depth++){ $next=@(); foreach($p in $lvl){ $b=Sz $p; if($b -gt 1GB){ $r+=@{p=$p;gb=[math]::Round($b/1GB,2);d=$depth} }; if($b -gt 3GB){ $next+=@(Get-ChildItem -LiteralPath $p -Directory -Force | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | ForEach-Object FullName) } }; if($depth -eq 1){ $keep=$global:big }; $lvl=$next }
-foreach($f in Get-ChildItem 'C:\\' -File -Force){ if($f.Length -gt 1GB){ $r+=@{p=$f.FullName;gb=[math]::Round($f.Length/1GB,2);f=1} } }
-$r+=$keep
-ConvertTo-Json @($r) -Compress`;
+Add-Type -TypeDefinition 'using System; using System.IO; using System.Text; using System.Collections.Generic;
+public static class SariDU { public static string Run(int maxDepth) {
+  string sep = Path.DirectorySeparatorChar.ToString(); string root = Path.GetPathRoot(Environment.SystemDirectory);
+  var sizes = new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase); var big = new List<KeyValuePair<string,long>>(); var st = new Stack<DirectoryInfo>();
+  foreach (var d in new DirectoryInfo(root).GetDirectories()) if ((d.Attributes & FileAttributes.ReparsePoint) == 0) st.Push(d);
+  foreach (var f in new DirectoryInfo(root).GetFiles()) if (f.Length > (1L << 30)) big.Add(new KeyValuePair<string,long>(f.FullName, f.Length));
+  while (st.Count > 0) { var d = st.Pop(); long s = 0;
+    try { foreach (var f in d.EnumerateFiles()) { s += f.Length; if (f.Length > (2L << 30)) big.Add(new KeyValuePair<string,long>(f.FullName, f.Length)); } } catch {}
+    var parts = d.FullName.TrimEnd(Path.DirectorySeparatorChar).Split(Path.DirectorySeparatorChar);
+    for (int k = 2; k <= Math.Min(parts.Length, maxDepth + 1); k++) { string key = String.Join(sep, parts, 0, k); long v; sizes.TryGetValue(key, out v); sizes[key] = v + s; }
+    try { foreach (var x in d.EnumerateDirectories()) if ((x.Attributes & FileAttributes.ReparsePoint) == 0) st.Push(x); } catch {} }
+  var sb = new StringBuilder("["); bool first = true;
+  foreach (var kv in sizes) if (kv.Value > (1L << 30)) { if (!first) sb.Append(","); first = false; sb.Append("{\\"p\\":\\"" + kv.Key.Replace(sep, sep + sep) + "\\",\\"gb\\":" + Math.Round(kv.Value / 1073741824.0, 2).ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\\"d\\":" + (kv.Key.Split(Path.DirectorySeparatorChar).Length - 1) + "}"); }
+  foreach (var kv in big) { if (!first) sb.Append(","); first = false; sb.Append("{\\"p\\":\\"" + kv.Key.Replace(sep, sep + sep) + "\\",\\"gb\\":" + Math.Round(kv.Value / 1073741824.0, 2).ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\\"f\\":1}"); }
+  return sb.Append("]").ToString(); } }'
+[SariDU]::Run(5)`;
 function sampleBig() {
   BIG.busy = true;
   run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + BIG_PS], 1800000).then(o => {
