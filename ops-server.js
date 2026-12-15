@@ -225,6 +225,27 @@ async function enforceCleanup(tag, extra) {
   enfLog(`dọn rác đợt ${tag}: ${o || "không có kết quả"}`);
   BIG.at = 0; sampleDisk();
 }
+// Tỉa định kỳ (enforce.<máy>.prune = [{path, days}]): mỗi 24 giờ xóa các mục CON cũ hơn <days> ngày trong thư mục
+// (tương đối với thư mục người dùng). Dùng cho thư mục ảnh tạm của tool, vd ảnh tool 3 đã tải lên sari.vn.
+const PRUNE_PS = String.raw`
+$ErrorActionPreference='SilentlyContinue'; $b=(Get-PSDrive C).Free
+foreach($x in $prune){ $rel=$x[0]; $days=[int]$x[1]; if(-not $rel -or $rel -match '\.\.|^[\\/]|:' -or $days -lt 3){ continue }
+  $base=Join-Path $env:USERPROFILE $rel; if(-not (Test-Path -LiteralPath $base)){ "khong thay: $rel"; continue }
+  $old=(Get-Date).AddDays(-$days); $n=0
+  Get-ChildItem -LiteralPath $base -Force | Where-Object { $_.LastWriteTime -lt $old } | ForEach-Object { try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -Confirm:$false -ErrorAction Stop; $n++ } catch {} }
+  "$rel : xoa $n muc cu hon $days ngay" }
+$a=(Get-PSDrive C).Free; "giai phong {0:N2} GB, con trong {1:N2} GB" -f (($a-$b)/1073741824),($a/1073741824)`;
+async function enforcePrune(list) {
+  const ok = (Array.isArray(list) ? list : []).filter(x => x && typeof x.path === "string" && /^[\w .\\-]+$/.test(x.path) && !x.path.includes("..") && +x.days >= 3).slice(0, 10);
+  if (!ok.length) return;
+  const mark = path.join(__dirname, "prune.last");
+  try { if (Date.now() - fs.statSync(mark).mtimeMs < 24 * 3600000) return; } catch (e) {}
+  fs.writeFileSync(mark, new Date().toISOString());
+  const ps = "$prune=@();" + ok.map(x => "$prune+=,@('" + x.path.replace(/'/g, "''") + "'," + Math.floor(+x.days) + ");").join("");
+  const o = (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + ps + PRUNE_PS], 1800000)).trim();
+  enfLog("tỉa định kỳ: " + (o || "không có kết quả").replace(/\r?\n/g, " | "));
+  BIG.at = 0; sampleDisk();
+}
 const startedAt = {};
 const enforcedAt = {};
 async function enforce(cfg) {
@@ -246,6 +267,7 @@ async function enforce(cfg) {
     }
   }
   if (rule && rule[1] && typeof rule[1].cleanup === "string") enforceCleanup(rule[1].cleanup, rule[1].cleanupPaths).catch(e => enfLog("lỗi dọn rác: " + e.message));
+  if (rule && rule[1] && Array.isArray(rule[1].prune)) enforcePrune(rule[1].prune).catch(e => enfLog("lỗi tỉa: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].install)) await enforceInstall(cfg, rule[1].install).catch(e => enfLog("lỗi cài đặt: " + e.message));
   const start = rule && rule[1] && Array.isArray(rule[1].start) ? rule[1].start : [];
   for (const id of start) { // bật lại tool (lệnh PC 1): mở app nếu chưa chạy, tối đa 30 phút/lần
