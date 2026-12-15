@@ -13,6 +13,31 @@
    "start": "Mở app SariSheet (chạy ngầm ở khay hệ thống)"
   },
   {
+   "id": "aiagent",
+   "name": "3 · AI Agent cập nhật phòng · PC 2 - 750",
+   "role": "Đọc nhóm Zalo của CĐT, Gemini trích xuất phòng, cập nhật Google Sheet + database, báo cáo 12h và 22h",
+   "page": "n",
+   "match": "ToolUpdateAIAgent|RUN-AI-AGENT|3-ToolUpdateAIAgent",
+   "kind": "service",
+   "start": "START-TOOL.bat trong Desktop/ToolUpdateAIAgent (PC 3 - 176)",
+   "path": "",
+   "log": {
+    "dir": "C:/Users/Admin/Desktop/ToolUpdateAIAgent/log",
+    "pattern": "[.]log$"
+   },
+   "staleMin": 120
+  },
+  {
+   "id": "saripost",
+   "name": "4 · Sari Post tòa mới · PC 2 - 750",
+   "role": "Tự đăng bài phòng Sari (SariAutoPoster, có AI viết tiêu đề)",
+   "page": "n",
+   "match": "SariAutoPoster|sari_post\\.py|sari_gui\\.py|4-Sari-post|Tool_Sari_Post",
+   "kind": "service",
+   "start": "SariAutoPoster tự bật cùng Windows (PC 3 - 176)",
+   "path": ""
+  },
+  {
    "id": "autofb",
    "name": "5 · AutoFB đăng bài + bình luận + trả lời khách",
    "role": "Đăng bài vào nhóm FB, bình luận bài trong nhóm và trả lời bình luận khách theo từ khoá (kèm ảnh phòng thật từ Sari), nhiều tài khoản bằng cookie",
@@ -114,10 +139,16 @@
    "note": "PC 2 - 750: tool 3 AI Agent. Don 1 lan (VS Code cu, cache, Temp, Thung rac) + moi ngay xoa anh tool 3 da tai len sari.vn cu hon 7 ngay",
    "cleanup": "20261215-pc2",
    "relocate": [
-    {"path": "Desktop\\ToolUpdateAIAgent\\data\\img", "to": "D:\\SariData\\tool3-img"}
+    {
+     "path": "Desktop\\ToolUpdateAIAgent\\data\\img",
+     "to": "D:\\SariData\\tool3-img"
+    }
    ],
    "prune": [
-    {"path": "Desktop\\ToolUpdateAIAgent\\data\\img", "days": 7}
+    {
+     "path": "Desktop\\ToolUpdateAIAgent\\data\\img",
+     "days": 7
+    }
    ]
   },
   "DESKTOP-U7GL1F6": {
