@@ -33,7 +33,7 @@ public static class SariDU { public static string Run(int maxDepth) {
   foreach (var kv in sizes) if (kv.Value > (1L << 30)) { if (!first) sb.Append(","); first = false; sb.Append("{\\"p\\":\\"" + kv.Key.Replace(sep, sep + sep) + "\\",\\"gb\\":" + Math.Round(kv.Value / 1073741824.0, 2).ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\\"d\\":" + (kv.Key.Split(Path.DirectorySeparatorChar).Length - 1) + "}"); }
   foreach (var kv in big) { if (!first) sb.Append(","); first = false; sb.Append("{\\"p\\":\\"" + kv.Key.Replace(sep, sep + sep) + "\\",\\"gb\\":" + Math.Round(kv.Value / 1073741824.0, 2).ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\\"f\\":1}"); }
   return sb.Append("]").ToString(); } }'
-[SariDU]::Run(5)`;
+[SariDU]::Run(7)`;
 function sampleBig() {
   BIG.busy = true;
   run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + BIG_PS], 1800000).then(o => {
