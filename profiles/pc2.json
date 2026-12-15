@@ -104,7 +104,11 @@
    "start": [
     "uipath"
    ],
-   "cleanup": "20261115-pc3"
+   "cleanup": "20261215-pc3",
+   "cleanupPaths": [
+    "Desktop\\Thinh-AI Agents\\ToolUpdateAIAgent",
+    "Downloads\\*"
+   ]
   },
   "DESKTOP-U7GL1F6": {
    "note": "Laptop - 078: tool 11 chay tren may nay, cai ban 1.5.0 (Gemini + Quet FB)",

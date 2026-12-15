@@ -201,14 +201,27 @@ Clear-RecycleBin -DriveLetter C -Force -Confirm:$false
 $old=(Get-Date).AddDays(-2); Get-ChildItem "$L\Temp" -Force | Where-Object { $_.Name -ne 'claude' -and $_.Name -notlike '_MEI*' -and $_.LastWriteTime -lt $old } | ForEach-Object { Zap $_.FullName }
 foreach($d in "$L\pip\cache","$L\npm-cache","$L\electron\Cache","$L\CrashDumps"){ Get-ChildItem $d -Force | ForEach-Object { Zap $_.FullName } }
 Get-ChildItem "$L\Google\Chrome\User Data" -Directory -Force | ForEach-Object { foreach($s in 'Cache','Code Cache','GPUCache','DawnGraphiteCache','DawnWebGPUCache'){ $p=Join-Path $_.FullName $s; if(Test-Path $p){ Get-ChildItem $p -Recurse -Force -File | ForEach-Object { Zap $_.FullName } } } }
+# VS Code: chỉ xóa thư mục tiện ích KHÔNG còn trong extensions.json (bản cũ sau cập nhật) + cache/nhật ký
+foreach($u in Get-ChildItem C:\Users -Directory -Force){ $ex=Join-Path $u.FullName '.vscode\extensions'; $j=Join-Path $ex 'extensions.json'
+  if(Test-Path $j){ $keep=@{}; foreach($e in (Get-Content $j -Raw -Encoding UTF8 | ConvertFrom-Json)){ if($e.relativeLocation){ $keep[$e.relativeLocation.ToLower()]=1 } }
+    if($keep.Count -gt 0){ Get-ChildItem $ex -Directory -Force | Where-Object { -not $keep.ContainsKey($_.Name.ToLower()) } | ForEach-Object { Zap $_.FullName } } }
+  $c=Join-Path $u.FullName 'AppData\Roaming\Code'; foreach($s in 'Cache','CachedData','Code Cache','GPUCache','CachedExtensionVSIXs','DawnGraphiteCache','DawnWebGPUCache','Service Worker\CacheStorage','logs'){ $p=Join-Path $c $s; if(Test-Path $p){ Get-ChildItem $p -Force | Where-Object { $_.LastWriteTime -lt $old } | ForEach-Object { Zap $_.FullName } } } }
+# Đường dẫn thêm do chủ máy duyệt (enforce.<máy>.cleanupPaths, tương đối với thư mục người dùng): bỏ qua nếu có tiến trình đang chạy từ đó
+$procs=@(Get-CimInstance Win32_Process | ForEach-Object { ([string]$_.ExecutablePath)+' '+([string]$_.CommandLine) })
+foreach($rel in $extra){ if(-not $rel -or $rel -match '\.\.|^[\\/]|:'){ continue }; $star=$rel.EndsWith('\*'); $base=Join-Path $env:USERPROFILE ($rel -replace '\\\*$','')
+  if(-not (Test-Path -LiteralPath $base)){ "khong thay: $rel"; continue }
+  if(@($procs | Where-Object { $_ -like "*$base*" }).Count){ "BO QUA (dang chay): $rel"; continue }
+  if($star){ Get-ChildItem -LiteralPath $base -Force | ForEach-Object { Zap $_.FullName } } else { Zap $base }; "da xoa: $rel" }
 $a=(Get-PSDrive C).Free; "giai phong {0:N2} GB, con trong {1:N2} GB" -f (($a-$b)/1073741824),($a/1073741824)`;
-async function enforceCleanup(tag) {
+async function enforceCleanup(tag, extra) {
   if (!/^[\w-]{1,40}$/.test(tag)) return;
+  const ex = (Array.isArray(extra) ? extra : []).filter(p => typeof p === "string" && /^[\w .\\-]+(\\\*)?$/.test(p) && !p.includes("..")).slice(0, 20);
+  const exPs = "$extra=@(" + ex.map(p => "'" + p.replace(/'/g, "''") + "'").join(",") + ");";
   const mark = path.join(__dirname, "cleanup-" + tag + ".done");
   if (fs.existsSync(mark)) return;
   fs.writeFileSync(mark, new Date().toISOString());
   enfLog(`dọn rác đợt ${tag}: bắt đầu`);
-  const o = (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + CLEAN_PS], 600000)).trim();
+  const o = (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + exPs + CLEAN_PS], 1800000)).trim();
   enfLog(`dọn rác đợt ${tag}: ${o || "không có kết quả"}`);
   BIG.at = 0; sampleDisk();
 }
@@ -232,7 +245,7 @@ async function enforce(cfg) {
       enfLog(`[${id}] đã tắt ${pids.length} tiến trình theo lệnh PC 1 (${t.name})`);
     }
   }
-  if (rule && rule[1] && typeof rule[1].cleanup === "string") enforceCleanup(rule[1].cleanup).catch(e => enfLog("lỗi dọn rác: " + e.message));
+  if (rule && rule[1] && typeof rule[1].cleanup === "string") enforceCleanup(rule[1].cleanup, rule[1].cleanupPaths).catch(e => enfLog("lỗi dọn rác: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].install)) await enforceInstall(cfg, rule[1].install).catch(e => enfLog("lỗi cài đặt: " + e.message));
   const start = rule && rule[1] && Array.isArray(rule[1].start) ? rule[1].start : [];
   for (const id of start) { // bật lại tool (lệnh PC 1): mở app nếu chưa chạy, tối đa 30 phút/lần
