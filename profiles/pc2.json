@@ -113,6 +113,9 @@
   "ADMIN-PC": {
    "note": "PC 2 - 750: tool 3 AI Agent. Don 1 lan (VS Code cu, cache, Temp, Thung rac) + moi ngay xoa anh tool 3 da tai len sari.vn cu hon 7 ngay",
    "cleanup": "20261215-pc2",
+   "relocate": [
+    {"path": "Desktop\\ToolUpdateAIAgent\\data\\img", "to": "D:\\SariData\\tool3-img"}
+   ],
    "prune": [
     {"path": "Desktop\\ToolUpdateAIAgent\\data\\img", "days": 7}
    ]

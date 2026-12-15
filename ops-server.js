@@ -235,6 +235,29 @@ foreach($x in $prune){ $rel=$x[0]; $days=[int]$x[1]; if(-not $rel -or $rel -matc
   Get-ChildItem -LiteralPath $base -Force | Where-Object { $_.LastWriteTime -lt $old } | ForEach-Object { try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -Confirm:$false -ErrorAction Stop; $n++ } catch {} }
   "$rel : xoa $n muc cu hon $days ngay" }
 $a=(Get-PSDrive C).Free; "giai phong {0:N2} GB, con trong {1:N2} GB" -f (($a-$b)/1073741824),($a/1073741824)`;
+// Chuyển MỘT LẦN thư mục sang ổ khác (enforce.<máy>.relocate = [{path, to}]): đổi tên thư mục cũ, tạo junction ở đường
+// dẫn cũ trỏ sang ổ mới (tool vẫn dùng đường dẫn cũ), rồi dời ruột sang. Có junction rồi thì bỏ qua.
+const RELOCATE_PS = String.raw`
+$ErrorActionPreference='SilentlyContinue'
+$src=Join-Path $env:USERPROFILE $rel; $it=Get-Item -LiteralPath $src -Force
+if($it -and ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)){ "da la junction: $src -> $(($it).Target)"; return }
+if(-not (Test-Path -LiteralPath (Split-Path $dst -Qualifier))){ "khong co o $(Split-Path $dst -Qualifier), bo qua"; return }
+New-Item -ItemType Directory -Force -Path $dst | Out-Null
+if($it){ $tmp=$src+'.dang-chuyen'; try { Rename-Item -LiteralPath $src -NewName (Split-Path $tmp -Leaf) -ErrorAction Stop } catch { "khong doi ten duoc (dang bi khoa?), bo qua: $($_.Exception.Message)"; return } }
+try { New-Item -ItemType Junction -Path $src -Target $dst -ErrorAction Stop | Out-Null } catch { if($tmp){ Rename-Item -LiteralPath $tmp -NewName (Split-Path $src -Leaf) }; "tao junction loi, da tra lai: $($_.Exception.Message)"; return }
+if($tmp){ robocopy $tmp $dst /E /MOVE /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null; $left=@(Get-ChildItem -LiteralPath $tmp -Recurse -Force -File).Count; if($left -eq 0){ Remove-Item -LiteralPath $tmp -Recurse -Force } ; "da chuyen $src -> $dst (con sot $left file)" } else { "da tao junction $src -> $dst" }`;
+async function enforceRelocate(list) {
+  for (const x of (Array.isArray(list) ? list : []).slice(0, 5)) {
+    if (!x || typeof x.path !== "string" || !/^[\w .\\-]+$/.test(x.path) || x.path.includes("..") || typeof x.to !== "string" || !/^[D-Z]:\\[\w .\\-]+$/i.test(x.to) || x.to.includes("..")) continue;
+    const mark = path.join(__dirname, "relocate-" + x.path.replace(/[^\w]+/g, "_") + ".done");
+    if (fs.existsSync(mark)) continue;
+    fs.writeFileSync(mark, new Date().toISOString());
+    const ps = "$rel='" + x.path.replace(/'/g, "''") + "'; $dst='" + x.to.replace(/'/g, "''") + "';";
+    const o = (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + ps + RELOCATE_PS], 3600000)).trim();
+    enfLog("chuyển thư mục: " + (o || "không có kết quả").replace(/\r?\n/g, " | "));
+    BIG.at = 0; sampleDisk();
+  }
+}
 async function enforcePrune(list) {
   const ok = (Array.isArray(list) ? list : []).filter(x => x && typeof x.path === "string" && /^[\w .\\-]+$/.test(x.path) && !x.path.includes("..") && +x.days >= 3).slice(0, 10);
   if (!ok.length) return;
@@ -267,6 +290,7 @@ async function enforce(cfg) {
     }
   }
   if (rule && rule[1] && typeof rule[1].cleanup === "string") enforceCleanup(rule[1].cleanup, rule[1].cleanupPaths).catch(e => enfLog("lỗi dọn rác: " + e.message));
+  if (rule && rule[1] && Array.isArray(rule[1].relocate)) enforceRelocate(rule[1].relocate).catch(e => enfLog("lỗi chuyển thư mục: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].prune)) enforcePrune(rule[1].prune).catch(e => enfLog("lỗi tỉa: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].install)) await enforceInstall(cfg, rule[1].install).catch(e => enfLog("lỗi cài đặt: " + e.message));
   const start = rule && rule[1] && Array.isArray(rule[1].start) ? rule[1].start : [];
