@@ -232,8 +232,11 @@ $ErrorActionPreference='SilentlyContinue'; $b=(Get-PSDrive C).Free
 foreach($x in $prune){ $rel=$x[0]; $days=[int]$x[1]; if(-not $rel -or $rel -match '\.\.|^[\\/]|:' -or $days -lt 3){ continue }
   $base=Join-Path $env:USERPROFILE $rel; if(-not (Test-Path -LiteralPath $base)){ "khong thay: $rel"; continue }
   $old=(Get-Date).AddDays(-$days); $n=0
-  Get-ChildItem -LiteralPath $base -Force | Where-Object { $_.LastWriteTime -lt $old } | ForEach-Object { try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -Confirm:$false -ErrorAction Stop; $n++ } catch {} }
-  "$rel : xoa $n muc cu hon $days ngay" }
+  # Theo TỪNG FILE (thư mục con như ảnh theo mã CĐT dùng mãi, ngày sửa thư mục luôn mới), rồi bỏ thư mục rỗng
+  $root=(Get-Item -LiteralPath $base -Force).Target; if(-not $root){ $root=$base } elseif($root -is [array]){ $root=$root[0] }
+  Get-ChildItem -LiteralPath $root -Recurse -Force -File | Where-Object { $_.LastWriteTime -lt $old } | ForEach-Object { try { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false -ErrorAction Stop; $n++ } catch {} }
+  Get-ChildItem -LiteralPath $root -Recurse -Force -Directory | Sort-Object { $_.FullName.Length } -Descending | Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force | Select-Object -First 1) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false }
+  "$rel : xoa $n file cu hon $days ngay" }
 $a=(Get-PSDrive C).Free; "giai phong {0:N2} GB, con trong {1:N2} GB" -f (($a-$b)/1073741824),($a/1073741824)`;
 // Chuyển MỘT LẦN thư mục sang ổ khác (enforce.<máy>.relocate = [{path, to}]): đổi tên thư mục cũ, tạo junction ở đường
 // dẫn cũ trỏ sang ổ mới (tool vẫn dùng đường dẫn cũ), rồi dời ruột sang. Có junction rồi thì bỏ qua.
