@@ -61,6 +61,8 @@ function show(logged) {
 }
 fetch('/api/rooms').then((r) => r.json()).then((d) => {
   $('room').innerHTML = d.rooms.map((r) => `<option value="${r.id}">${r.name}</option>`).join('')
+  const want = new URLSearchParams(location.search).get('room')
+  if (want && d.rooms.some((r) => r.id === want)) { $('room').value = want; document.title = 'Sari Chat · ' + d.rooms.find((r) => r.id === want).name }
   if (d.pc) $('pc').textContent = `Máy ${d.pc}. Chat để ra lệnh kiểm tra, sửa tool của phòng. Mọi tin nhắn đều được ghi lại.` + (d.hasKey ? '' : ' (Chưa cài API key)')
 })
 show(!!token)
