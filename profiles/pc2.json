@@ -133,7 +133,8 @@
    "cleanupPaths": [
     "Desktop\\Thinh-AI Agents\\ToolUpdateAIAgent",
     "Downloads\\*"
-   ]
+   ],
+   "sariChat": true
   },
   "ADMIN-PC": {
    "note": "PC 2 - 750: tool 3 AI Agent. Don 1 lan (VS Code cu, cache, Temp, Thung rac) + moi ngay xoa anh tool 3 da tai len sari.vn cu hon 7 ngay",
@@ -149,12 +150,16 @@
      "path": "Desktop\\ToolUpdateAIAgent\\data\\img",
      "days": 7
     }
-   ]
+   ],
+   "sariChat": true
   },
   "DESKTOP-U7GL1F6": {
    "note": "Laptop - 078: tool 11 chay tren may nay, cai ban 1.5.0 (Gemini + Quet FB)",
    "launch": [
-    {"tag": "20261215-ldplayer", "exe": "C:\\LDPlayer\\*\\dnplayer.exe"}
+    {
+     "tag": "20261215-ldplayer",
+     "exe": "C:\\LDPlayer\\*\\dnplayer.exe"
+    }
    ],
    "start": [
     "zalosender"
@@ -167,7 +172,8 @@
      "sha256": "9acdf28001df27148ff633da0a9a277ac1fe67a30fe2154868d0c984c64929d7",
      "repo": "Sari-tool/6-zalo-tool-master releases v1.5.0"
     }
-   ]
+   ],
+   "sariChat": true
   }
  }
 }

@@ -289,6 +289,42 @@ async function enforcePrune(list) {
 }
 const startedAt = {};
 const enforcedAt = {};
+// ===== Sari Chat (mini app chat ra lệnh/sửa tool, bảo mật) — lệnh "sariChat": true trong enforce =====
+// Tải bản mới nhất từ sari-ops/sari-chat về %USERPROFILE%\SariChat, tạo PIN riêng trên máy (lần đầu),
+// tạo biểu tượng Desktop + Startup, bật server (127.0.0.1:8790). Không mở thêm cổng mạng.
+const SC_RAW = "https://raw.githubusercontent.com/MrLam123456/sari-ops/main/sari-chat/";
+const SC_FILES = ["server.mjs", "make-config.cjs", "Sari Chat.vbs", "package.json", "public/index.html"];
+let scAt = 0;
+async function enforceSariChat() {
+  if (Date.now() - scAt < 30 * 60000) return;
+  scAt = Date.now();
+  const dir = path.join(require("os").homedir(), "SariChat");
+  fs.mkdirSync(path.join(dir, "public"), { recursive: true });
+  let changed = false;
+  for (const f of SC_FILES) {
+    const txt = await httpsText(SC_RAW + encodeURI(f) + "?t=" + Date.now());
+    if (!txt || txt.length < 20) { enfLog("Sari Chat: không tải được " + f); return; }
+    const dst = path.join(dir, f);
+    let cur = null; try { cur = fs.readFileSync(dst, "utf8"); } catch (e) {}
+    if (cur !== txt) { fs.writeFileSync(dst, txt, "utf8"); changed = true; }
+  }
+  fs.writeFileSync(path.join(dir, "node-path.txt"), process.execPath, "utf8");
+  if (!fs.existsSync(path.join(dir, "config.json"))) {
+    await new Promise(r => execFile(process.execPath, [path.join(dir, "make-config.cjs")], { cwd: dir, windowsHide: true }, (e, o) => { enfLog("Sari Chat: tạo phòng + PIN " + (e ? "LỖI " + e.message : String(o).trim())); r(); }));
+  }
+  const vbs = path.join(dir, "Sari Chat.vbs");
+  await ps("$ws=New-Object -ComObject WScript.Shell; $d=[Environment]::GetFolderPath('Desktop'); $st=[Environment]::GetFolderPath('Startup');" +
+    "$s=$ws.CreateShortcut((Join-Path $d 'Sari Chat.lnk')); $s.TargetPath='wscript.exe'; $s.Arguments='\"" + vbs + "\"'; $s.WorkingDirectory='" + dir + "'; $s.IconLocation=\"$env:SystemRoot\System32\shell32.dll,160\"; $s.Save();" +
+    "$t=$ws.CreateShortcut((Join-Path $st 'Sari Chat.lnk')); $t.TargetPath='wscript.exe'; $t.Arguments='\"" + vbs + "\" nobrowser'; $t.WorkingDirectory='" + dir + "'; $t.Save()");
+  const listening = /LISTENING/.test(await run("cmd.exe", ["/c", "netstat -ano | findstr 127.0.0.1:8790"]) || "");
+  if (changed && listening) { // bản mới → tắt server cũ để bật lại
+    await ps("Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | ? { $_.CommandLine -match 'server\.mjs' -and $_.CommandLine -notmatch 'ops-server' } | % { Stop-Process -Id $_.ProcessId -Force }");
+  }
+  if (changed || !listening) {
+    require("child_process").spawn("wscript.exe", [vbs, "nobrowser"], { cwd: dir, detached: true, stdio: "ignore", windowsHide: true }).unref();
+    enfLog("Sari Chat: " + (changed ? "đã cập nhật bản mới và " : "") + "bật server 127.0.0.1:8790");
+  }
+}
 async function enforce(cfg) {
   const me = require("os").hostname().toLowerCase();
   const rule = Object.entries(cfg.enforce || {}).find(([k]) => k.toLowerCase() === me);
@@ -308,6 +344,13 @@ async function enforce(cfg) {
     }
   }
   if (rule && rule[1] && typeof rule[1].cleanup === "string") enforceCleanup(rule[1].cleanup, rule[1].cleanupPaths).catch(e => enfLog("lỗi dọn rác: " + e.message));
+  // Dọn rác HẰNG TUẦN (enforce.<máy>.cleanupWeekly = true): cùng các mục an toàn ở trên, mỗi tuần 1 lần (mã đợt = năm-tuần)
+  if (rule && rule[1] && rule[1].cleanupWeekly === true) {
+    const d = new Date(), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    const wk = Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+    enforceCleanup("tuan-" + t.getUTCFullYear() + "-" + String(wk).padStart(2, "0")).catch(e => enfLog("lỗi dọn rác tuần: " + e.message));
+  }
+  if (rule && rule[1] && rule[1].sariChat === true) enforceSariChat().catch(e => enfLog("lỗi Sari Chat: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].launch)) enforceLaunch(rule[1].launch).catch(e => enfLog("lỗi mở app: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].relocate)) enforceRelocate(rule[1].relocate).catch(e => enfLog("lỗi chuyển thư mục: " + e.message));
   if (rule && rule[1] && Array.isArray(rule[1].prune)) enforcePrune(rule[1].prune).catch(e => enfLog("lỗi tỉa: " + e.message));
@@ -512,6 +555,20 @@ const server = http.createServer((req, res) => {
     if (!BIG.busy && (!BIG.at || Date.now() - BIG.at > 10 * 60000)) sampleBig();
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(JSON.stringify({ host: HOST(), busy: BIG.busy, at: BIG.at ? new Date(BIG.at).toISOString() : null, dirs: BIG.dirs }));
+  }
+  if (url === "/apps") { // CHỈ ĐỌC: phần mềm đã cài (Uninstall HKCU/HKLM của mọi user đang nạp) + lối tắt Desktop/Start Menu
+    const cmd = "$k='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*';"
+      + "Get-ChildItem Registry::HKEY_USERS -EA 0 | ForEach-Object { $k += 'Registry::'+$_.Name+'\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' };"
+      + "$a=@(Get-ItemProperty $k -EA 0 | Where-Object DisplayName | ForEach-Object { [pscustomobject]@{n=$_.DisplayName;v=$_.DisplayVersion;p=$_.Publisher;d=$_.InstallLocation} });"
+      + "$l=@(Get-ChildItem 'C:\\Users\\*\\Desktop','C:\\Users\\Public\\Desktop','C:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs','C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs' -Recurse -Include *.lnk -EA 0 | ForEach-Object { $_.FullName });"
+      + "@{apps=$a;lnk=$l} | ConvertTo-Json -Depth 3 -Compress";
+    ps(cmd).then(o => {
+      let j = {}; try { j = JSON.parse(o || "{}"); } catch (e) {}
+      const seen = {}, apps = asArr(j.apps).filter(a => a && !seen[a.n + a.v] && (seen[a.n + a.v] = 1));
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ host: HOST(), apps, lnk: asArr(j.lnk) }));
+    });
+    return;
   }
   if (url === "/procs") {
     const seen = {};

@@ -152,5 +152,16 @@
    "start": "Tự bật khi mở máy (Startup: run_forever.bat)",
    "path": ""
   }
- ]
+ ],
+ "enforce": {
+  "ADMIN-PC": {
+   "sariChat": true
+  },
+  "DESKTOP-ESH4R6B": {
+   "sariChat": true
+  },
+  "DESKTOP-U7GL1F6": {
+   "sariChat": true
+  }
+ }
 }
