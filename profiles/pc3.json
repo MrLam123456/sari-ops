@@ -158,8 +158,8 @@
    "sariChat": true,
    "launch": [
     {
-     "tag": "20261225-sarichat",
-     "exe": "C:Program Files (x86)MicrosoftEdgeApplicationmsedge.exe",
+     "tag": "20261225b-sarichat",
+     "exe": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
      "args": [
       "--app=http://127.0.0.1:8790/",
       "--window-size=980,820"
@@ -168,14 +168,24 @@
    ]
   },
   "DESKTOP-ESH4R6B": {
-   "sariChat": true
+   "sariChat": true,
+   "launch": [
+    {
+     "tag": "20261225b-sarichat",
+     "exe": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+     "args": [
+      "--app=http://127.0.0.1:8790/",
+      "--window-size=980,820"
+     ]
+    }
+   ]
   },
   "DESKTOP-U7GL1F6": {
    "sariChat": true,
    "launch": [
     {
-     "tag": "20261225-sarichat",
-     "exe": "C:Program Files (x86)MicrosoftEdgeApplicationmsedge.exe",
+     "tag": "20261225b-sarichat",
+     "exe": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
      "args": [
       "--app=http://127.0.0.1:8790/",
       "--window-size=980,820"

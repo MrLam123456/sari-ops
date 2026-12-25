@@ -134,7 +134,17 @@
     "Desktop\\Thinh-AI Agents\\ToolUpdateAIAgent",
     "Downloads\\*"
    ],
-   "sariChat": true
+   "sariChat": true,
+   "launch": [
+    {
+     "tag": "20261225b-sarichat",
+     "exe": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+     "args": [
+      "--app=http://127.0.0.1:8790/",
+      "--window-size=980,820"
+     ]
+    }
+   ]
   },
   "ADMIN-PC": {
    "note": "PC 2 - 750: tool 3 AI Agent. Don 1 lan (VS Code cu, cache, Temp, Thung rac) + moi ngay xoa anh tool 3 da tai len sari.vn cu hon 7 ngay",
@@ -154,8 +164,8 @@
    "sariChat": true,
    "launch": [
     {
-     "tag": "20261225-sarichat",
-     "exe": "C:Program Files (x86)MicrosoftEdgeApplicationmsedge.exe",
+     "tag": "20261225b-sarichat",
+     "exe": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
      "args": [
       "--app=http://127.0.0.1:8790/",
       "--window-size=980,820"
@@ -171,8 +181,8 @@
      "exe": "C:\\LDPlayer\\*\\dnplayer.exe"
     },
     {
-     "tag": "20261225-sarichat",
-     "exe": "C:Program Files (x86)MicrosoftEdgeApplicationmsedge.exe",
+     "tag": "20261225b-sarichat",
+     "exe": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
      "args": [
       "--app=http://127.0.0.1:8790/",
       "--window-size=980,820"
