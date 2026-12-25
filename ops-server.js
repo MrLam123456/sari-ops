@@ -309,7 +309,9 @@ async function enforceSariChat() {
     if (cur !== txt) { fs.writeFileSync(dst, txt, "utf8"); changed = true; }
   }
   fs.writeFileSync(path.join(dir, "node-path.txt"), process.execPath, "utf8");
+  let firstInstall = false;
   if (!fs.existsSync(path.join(dir, "config.json"))) {
+    firstInstall = true;
     await new Promise(r => execFile(process.execPath, [path.join(dir, "make-config.cjs")], { cwd: dir, windowsHide: true }, (e, o) => { enfLog("Sari Chat: tạo phòng + PIN " + (e ? "LỖI " + e.message : String(o).trim())); r(); }));
   }
   const vbs = path.join(dir, "Sari Chat.vbs");
@@ -321,7 +323,7 @@ async function enforceSariChat() {
     await ps("Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | ? { $_.CommandLine -match 'server\.mjs' -and $_.CommandLine -notmatch 'ops-server' } | % { Stop-Process -Id $_.ProcessId -Force }");
   }
   if (changed || !listening) {
-    require("child_process").spawn("wscript.exe", [vbs, "nobrowser"], { cwd: dir, detached: true, stdio: "ignore", windowsHide: true }).unref();
+    require("child_process").spawn("wscript.exe", firstInstall ? [vbs] : [vbs, "nobrowser"], { cwd: dir, detached: true, stdio: "ignore", windowsHide: true }).unref(); // cài lần đầu: mở luôn cửa sổ
     enfLog("Sari Chat: " + (changed ? "đã cập nhật bản mới và " : "") + "bật server 127.0.0.1:8790");
   }
 }
