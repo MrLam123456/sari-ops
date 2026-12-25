@@ -151,7 +151,17 @@
      "days": 7
     }
    ],
-   "sariChat": true
+   "sariChat": true,
+   "launch": [
+    {
+     "tag": "20261225-sarichat",
+     "exe": "C:Program Files (x86)MicrosoftEdgeApplicationmsedge.exe",
+     "args": [
+      "--app=http://127.0.0.1:8790/",
+      "--window-size=980,820"
+     ]
+    }
+   ]
   },
   "DESKTOP-U7GL1F6": {
    "note": "Laptop - 078: tool 11 chay tren may nay, cai ban 1.5.0 (Gemini + Quet FB)",
