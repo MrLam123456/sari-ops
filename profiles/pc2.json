@@ -159,6 +159,14 @@
     {
      "tag": "20261215-ldplayer",
      "exe": "C:\\LDPlayer\\*\\dnplayer.exe"
+    },
+    {
+     "tag": "20261225-sarichat",
+     "exe": "C:Program Files (x86)MicrosoftEdgeApplicationmsedge.exe",
+     "args": [
+      "--app=http://127.0.0.1:8790/",
+      "--window-size=980,820"
+     ]
     }
    ],
    "start": [
