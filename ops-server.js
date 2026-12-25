@@ -293,7 +293,7 @@ const enforcedAt = {};
 // Tải bản mới nhất từ sari-ops/sari-chat về %USERPROFILE%\SariChat, tạo PIN riêng trên máy (lần đầu),
 // tạo biểu tượng Desktop + Startup, bật server (127.0.0.1:8790). Không mở thêm cổng mạng.
 const SC_RAW = "https://raw.githubusercontent.com/MrLam123456/sari-ops/main/sari-chat/";
-const SC_FILES = ["server.mjs", "make-config.cjs", "Sari Chat.vbs", "package.json", "public/index.html"];
+const SC_FILES = ["server.mjs", "make-config.cjs", "Sari Chat.vbs", "package.json", "public/index.html", "make-links.ps1"];
 let scAt = 0;
 async function enforceSariChat() {
   if (Date.now() - scAt < 30 * 60000) return;
@@ -318,6 +318,9 @@ async function enforceSariChat() {
   await ps("$ws=New-Object -ComObject WScript.Shell; $d=[Environment]::GetFolderPath('Desktop'); $st=[Environment]::GetFolderPath('Startup');" +
     "$s=$ws.CreateShortcut((Join-Path $d 'Sari Chat.lnk')); $s.TargetPath='wscript.exe'; $s.Arguments='\"" + vbs + "\"'; $s.WorkingDirectory='" + dir + "'; $s.IconLocation=\"$env:SystemRoot\System32\shell32.dll,160\"; $s.Save();" +
     "$t=$ws.CreateShortcut((Join-Path $st 'Sari Chat.lnk')); $t.TargetPath='wscript.exe'; $t.Arguments='\"" + vbs + "\" nobrowser'; $t.WorkingDirectory='" + dir + "'; $t.Save()");
+  // Thư mục chung C:\Sari Chat cho tài khoản nhân viên (lối tắt từng phòng + file CAI DAT)
+  const lk = (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(dir, "make-links.ps1")])).trim();
+  if (changed || firstInstall) enfLog("Sari Chat: " + (lk || "không tạo được C:\\Sari Chat"));
   const listening = /LISTENING/.test(await run("cmd.exe", ["/c", "netstat -ano | findstr 127.0.0.1:8790"]) || "");
   if (changed && listening) { // bản mới → tắt server cũ để bật lại
     await ps("Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | ? { $_.CommandLine -match 'server\.mjs' -and $_.CommandLine -notmatch 'ops-server' } | % { Stop-Process -Id $_.ProcessId -Force }");
