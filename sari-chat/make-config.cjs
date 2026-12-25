@@ -11,7 +11,7 @@ const J = (...a) => path.join(...a)
 const NAMES = { 'DESKTOP-D4SAD92': 'PC 1 - 892', 'ADMIN-PC': 'PC 2 - 750', 'DESKTOP-ESH4R6B': 'PC 3 - 176', 'DESKTOP-U7GL1F6': 'Laptop - 078' }
 const pcName = process.argv[2] || NAMES[os.hostname().toUpperCase()] || os.hostname()
 const SRC = 'Có mã nguồn: đọc README/CLAUDE.md trong thư mục để hiểu cấu trúc trước khi sửa.'
-const BIN = 'Đây là bản ĐÃ CÀI (không có mã nguồn trên máy): chỉ xem được cấu hình và nhật ký để tìm lỗi, giải thích cho nhân viên; không sửa file chương trình (.exe/.dll/.asar).'
+const BIN = 'Đây là bản ĐÃ CÀI (không có mã nguồn trên máy): chỉ xem được cấu hình và nhật ký để tìm lỗi, giải thích cho nhân viên; không sửa file chương trình (.exe/.dll/.asar). Muốn sửa code: báo quản lý dùng phòng (sửa code) của tool này trong Sari Chat trên PC 1.'
 
 // dirs: các nơi tool có thể nằm (lấy chỗ đầu tiên tồn tại)
 const ALL = [
@@ -24,27 +24,41 @@ const ALL = [
     about: 'Python: đồng bộ dữ liệu phòng Sari từ sheet lên web (sari_to_web.py, sari_sync/). Chạy bằng run_forever.bat. ' + SRC },
   { id: 'tool1', name: 'Tool 1 · Cập nhật sheet phòng trống', dirs: [J(H, 'Desktop', 'Thinh-ToolUpdateRoom', 'ToolUpdateRoom')],
     about: 'Tool cập nhật sheet phòng trống (đàm). ' + SRC },
-  { id: 'aiagent', name: 'Tool 3 · AI Agent cập nhật phòng', dirs: [J(H, '3-ToolUpdateAIAgent'), J(H, 'Desktop', 'ToolUpdateAIAgent'), J(H, 'Desktop', 'Thinh-AI Agents', 'ToolUpdateAIAgent')],
+  { id: 'aiagent', src: true, name: 'Tool 3 · AI Agent cập nhật phòng', dirs: [J(H, 'SariSource', 'aiagent'), J(H, '3-ToolUpdateAIAgent'), J(H, 'Desktop', 'ToolUpdateAIAgent'), J(H, 'Desktop', 'Thinh-AI Agents', 'ToolUpdateAIAgent')],
     about: 'AI Agent đọc tin nhóm Zalo và cập nhật phòng trống lên sheet. Nhật ký trong thư mục log/. ' + SRC },
-  { id: 'saripost', name: 'Tool 4 · Sari Post tòa mới', dirs: [J(LA, 'Programs', 'SariAutoPoster')], about: 'Sari Auto Poster: đăng bài tòa nhà mới. ' + BIN },
-  { id: 'autofb', name: 'Tool 5 · AutoFB đăng bài + bình luận', dirs: [J(LA, 'Programs', 'AutoFB')], about: 'AutoFB: đăng bài, bình luận, trả lời khách trên Facebook. ' + BIN },
-  { id: 'sarisheet', name: 'Tool 2 · SariSheet', dirs: [J(LA, 'Programs', 'SariSheet')], about: 'SariSheet: quét tin nhắn nhóm Zalo, nhận diện phòng trống, cập nhật trạng thái và giá lên Google Sheet. ' + BIN },
-  { id: 'live', name: 'Tool 7 · Live phòng trọ AI', dirs: [J(PF, 'Sari Live Assistant')], about: 'Sari Live Assistant: livestream phòng trọ bằng AI. ' + BIN },
-  { id: 'fbscan', name: 'Tool 9+ · Quét post FB', dirs: [J(LA, 'Programs', 'FB Group Scanner')], about: 'FB Group Scanner: quét bài đăng nhóm Facebook theo từ khoá (chủ nhà, khách thuê). ' + BIN },
-  { id: 'sendzalo', name: 'Tool 10 · Gửi phòng vào nhóm Zalo', dirs: [J(LA, 'Programs', 'SendMessageZalo')], about: 'SendMessageZalo: gửi phòng Sari vào các nhóm Zalo. ' + BIN },
-  { id: 'fbpostgroup', name: 'Tool 10+ · Đăng phòng lên nhóm FB', dirs: [J(LA, 'Programs', 'FbPostGroup')], about: 'FbPostGroup: đăng phòng Sari lên các nhóm Facebook. ' + BIN },
-  { id: 'zalosender', name: 'Tool 11 · Zalo Auto Sender', dirs: [J(PF, 'Zalo Auto Sender')], about: 'Zalo Auto Sender: trả lời tin nhắn Zalo HR/sale, quét SĐT bài viết, nhắn tin Zalo theo SĐT/UID. ' + BIN },
-  { id: 'uipath', name: 'Tool 8 · Booking Zalo (UiPath)', dirs: [J(H, 'Documents', 'UiPath'), J(H, 'Desktop', 'UiPath')], about: 'Dự án UiPath nhắn tin booking tới Zalo. Chỉ MỘT máy được chạy robot booking. ' + SRC },
+  { id: 'saripost', src: true, name: 'Tool 4 · Sari Post tòa mới', dirs: [J(H, 'SariSource', 'saripost'), J(LA, 'Programs', 'SariAutoPoster')], about: 'Sari Auto Poster: đăng bài tòa nhà mới. ' + BIN },
+  { id: 'autofb', src: true, name: 'Tool 5 · AutoFB đăng bài + bình luận', dirs: [J(H, 'SariSource', 'autofb'), J(LA, 'Programs', 'AutoFB')], about: 'AutoFB: đăng bài, bình luận, trả lời khách trên Facebook. ' + BIN },
+  { id: 'sarisheet', src: true, name: 'Tool 2 · SariSheet', dirs: [J(H, 'SariSource', 'sarisheet'), J(LA, 'Programs', 'SariSheet')], about: 'SariSheet: quét tin nhắn nhóm Zalo, nhận diện phòng trống, cập nhật trạng thái và giá lên Google Sheet. ' + BIN },
+  { id: 'live', src: true, name: 'Tool 7 · Live phòng trọ AI', dirs: [J(H, 'SariSource', 'live'), J(PF, 'Sari Live Assistant')], about: 'Sari Live Assistant: livestream phòng trọ bằng AI. ' + BIN },
+  { id: 'fbscan', src: true, name: 'Tool 9+ · Quét post FB', dirs: [J(H, 'SariSource', 'fbscan'), J(LA, 'Programs', 'FB Group Scanner')], about: 'FB Group Scanner: quét bài đăng nhóm Facebook theo từ khoá (chủ nhà, khách thuê). ' + BIN },
+  { id: 'sendzalo', src: true, name: 'Tool 10 · Gửi phòng vào nhóm Zalo', dirs: [J(H, 'SariSource', 'sendzalo'), J(LA, 'Programs', 'SendMessageZalo')], about: 'SendMessageZalo: gửi phòng Sari vào các nhóm Zalo. ' + BIN },
+  { id: 'fbpostgroup', src: true, name: 'Tool 10+ · Đăng phòng lên nhóm FB', dirs: [J(H, 'SariSource', 'fbpostgroup'), J(LA, 'Programs', 'FbPostGroup')], about: 'FbPostGroup: đăng phòng Sari lên các nhóm Facebook. ' + BIN },
+  { id: 'zalosender', src: true, name: 'Tool 11 · Zalo Auto Sender', dirs: [J(H, 'SariSource', 'zalosender'), J(PF, 'Zalo Auto Sender')], about: 'Zalo Auto Sender: trả lời tin nhắn Zalo HR/sale, quét SĐT bài viết, nhắn tin Zalo theo SĐT/UID. ' + BIN },
+  { id: 'uipath', src: true, name: 'Tool 8 · Booking Zalo (UiPath)', dirs: [J(H, 'SariSource', 'uipath'), J(H, 'Documents', 'UiPath'), J(H, 'Desktop', 'UiPath')], about: 'Dự án UiPath nhắn tin booking tới Zalo. Chỉ MỘT máy được chạy robot booking. ' + SRC },
 ]
+// Giữ PIN cũ của phòng đã có (chỉ tạo PIN cho phòng mới). Đổi toàn bộ PIN: node make-config.cjs --doi-pin
+const fresh = process.argv.includes('--doi-pin')
+let oldCfg = { rooms: [] }, oldPins = {}
+try { oldCfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')) } catch {}
+try { for (const l of fs.readFileSync(path.join(__dirname, 'PIN-nhan-vien.txt'), 'utf8').split(/\r?\n/)) { const m = l.match(/^(.+): (\d{6})$/); if (m) oldPins[m[1]] = m[2] } } catch {}
+const GIT = 'Đây là bản MÃ NGUỒN (kho GitHub riêng tư) trên PC 1, KHÔNG phải bản đang chạy trên các máy. Sau khi sửa: lưu lên GitHub bằng đúng 3 lệnh: git add -A ; git commit -m "<mô tả ngắn tiếng Việt>" ; git push. Rồi báo nhân viên: tool này là app đóng gói thì cần build bộ cài mới và cài lại trên máy chạy tool (báo Vận hành); tool dạng script thì máy chạy tool cần tải bản mới (git pull) và chạy lại.'
+const GITBASH = ['git status', 'git diff --stat', 'git add -A', 'git commit -m:*', 'git push', 'git pull', 'git log --oneline -10']
 const rooms = []
 const lines = []
 for (const r of ALL) {
   const cwd = r.dirs.find((d) => { try { return fs.statSync(d).isDirectory() } catch { return false } })
   if (!cwd) continue
-  const p = String(crypto.randomInt(100000, 999999))
-  const { dirs, ...rest } = r
+  const { dirs, src, ...rest } = r
+  const isSrc = src && cwd.includes(path.sep + 'SariSource' + path.sep)
+  if (isSrc) {
+    rest.name = rest.name + ' (sửa code)'
+    rest.about = rest.about.replace(BIN, '').trim() + ' ' + GIT
+    rest.bash = [...(rest.bash || []), ...GITBASH]
+  }
+  const old = oldCfg.rooms.find((x) => x.id === rest.id)
+  let p = !fresh && old && oldPins[old.name] ? oldPins[old.name] : String(crypto.randomInt(100000, 999999))
   rooms.push({ ...rest, cwd, pinHash: sha(p) })
-  lines.push(`${r.name}: ${p}`)
+  lines.push(`${rest.name}: ${p}`)
 }
 fs.writeFileSync(path.join(__dirname, 'config.json'), JSON.stringify({ pcName, port: 8790, rooms }, null, 2))
 fs.writeFileSync(path.join(__dirname, 'PIN-nhan-vien.txt'),
