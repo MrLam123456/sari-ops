@@ -295,6 +295,25 @@ const enforcedAt = {};
 const SC_RAW = "https://raw.githubusercontent.com/MrLam123456/sari-ops/main/sari-chat/";
 const SC_FILES = ["server.mjs", "make-config.cjs", "Sari Chat.vbs", "package.json", "public/index.html", "make-links.ps1"];
 let scAt = 0;
+// Kiểm tra Sari Chat cho tài khoản nhân viên: server chạy chưa, C:\Sari Chat, phiên đăng nhập + cửa sổ Edge từng tài khoản, 10 lần đăng nhập Sari Chat gần nhất (chỉ giờ/phòng/tên, không có nội dung)
+const SC_CHECK_PS = String.raw`
+$l = (netstat -ano | Select-String '127.0.0.1:8790\s+\S+\s+LISTENING') -ne $null
+'May chu Sari Chat: ' + $(if ($l) { 'DANG CHAY' } else { 'KHONG CHAY' })
+'C:\Sari Chat: ' + $(if (Test-Path 'C:\Sari Chat') { ((Get-ChildItem 'C:\Sari Chat' -Filter *.lnk).BaseName -join ', ') } else { 'CHUA CO' })
+$adm = @(Get-LocalGroupMember -SID S-1-5-32-544 | % { ($_.Name -split '\\')[-1] })
+$ses = @{}; quser 2>$null | Select-Object -Skip 1 | % { $p = ($_.Trim() -replace '^>','') -split '\s{2,}'; if ($p.Count -ge 4) { $id = ($p | ? { $_ -match '^\d+$' } | Select-Object -First 1); $ses[$p[0].ToLower()] = @($id, ($p | ? { $_ -match '^(Active|Disc)$' } | Select-Object -First 1)) } }
+$edge = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Group-Object SessionId -AsHashTable -AsString
+foreach ($u in Get-LocalUser | ? Enabled) {
+  if ($adm -contains $u.Name) { continue }
+  $prof = Test-Path (Join-Path 'C:\Users' $u.Name)
+  $s = $ses[$u.Name.ToLower()]
+  $e = if ($s -and $edge -and $edge[[string]$s[0]]) { $edge[[string]$s[0]].Count } else { 0 }
+  'Nhan vien ' + $u.Name + ': ' + $(if (-not $prof) { 'CHUA DANG NHAP LAN NAO' } elseif (-not $s) { 'da tung dang nhap, hien khong mo phien' } else { 'phien ' + $s[1] + ', Edge ' + $e + ' tien trinh' })
+}
+$lg = Join-Path $env:USERPROFILE 'SariChat\logs'
+'Dang nhap Sari Chat gan day:'
+if (Test-Path $lg) { Get-ChildItem $lg -Filter *.jsonl | Sort-Object Name | Select-Object -Last 3 | % { Get-Content $_.FullName -Encoding UTF8 } | ? { $_ -match '"event"' } | Select-Object -Last 10 | % { $o = $_ | ConvertFrom-Json; '  ' + ([datetime]$o.t).ToLocalTime().ToString('dd/MM HH:mm') + ' ' + $o.room + ' - ' + $o.staff + ' - ' + $o.event } } else { '  (chua co nhat ky)' }
+`;
 async function enforceSariChat() {
   if (Date.now() - scAt < 30 * 60000) return;
   scAt = Date.now();
@@ -562,6 +581,12 @@ const server = http.createServer((req, res) => {
     if (ip !== "100.91.151.104") { res.writeHead(403); return res.end("chi PC 1"); }
     ps("$a=@(Get-LocalGroupMember -SID S-1-5-32-544 | % { ($_.Name -split '\\\\')[-1] }); Get-LocalUser | ? Enabled | % { $_.Name + ' | mat khau: ' + $(if ($_.PasswordLastSet) { 'CO (' + $_.PasswordLastSet.ToString('dd/MM HH:mm') + ')' } else { 'CHUA CO' }) + ' | ' + $(if ($a -contains $_.Name) { 'ADMIN' } else { 'thuong' }) + ' | ' + $_.PrincipalSource }")
       .then(o => { res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }); res.end(o.trim() || "(không đọc được)"); });
+    return;
+  }
+  if (url === "/sarichat-check") { // CHỈ PC 1: tài khoản nhân viên đã dùng được Sari Chat chưa (không đọc nội dung chat)
+    const ip = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+    if (ip !== "100.91.151.104") { res.writeHead(403); return res.end("chi PC 1"); }
+    ps(SC_CHECK_PS).then(o => { res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }); res.end(o.trim() || "(không đọc được)"); });
     return;
   }
   if (url === "/enforcelog") { // 40 dòng cuối nhật ký enforce/cài đặt/tự cập nhật (chỉ mạng Tailscale/nội bộ)
