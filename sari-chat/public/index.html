@@ -11,6 +11,7 @@
   header { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel) }
   header b { color:#fff; font-size:15px } header .sp { flex:1 } header button { background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:4px 10px; cursor:pointer }
   .lock { color:var(--ok); font-size:12px }
+  #log a { color:#4fc1ff; text-decoration:underline; cursor:pointer; word-break:break-all }
   #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px }
   .u { align-self:flex-end; max-width:80%; background:var(--user); border:1px solid var(--line); border-radius:10px; padding:8px 12px; white-space:pre-wrap }
   .a { max-width:92%; white-space:pre-wrap }
@@ -32,7 +33,7 @@
 </style>
 </head>
 <body>
-<header><b>Sari Chat</b><span id="where" class="lock"></span><span class="sp"></span><button id="newchat" class="hidden">+ Chat mới</button><button id="out" class="hidden">Đăng xuất</button></header>
+<header><b>Sari Chat</b><span id="where" class="lock"></span><span class="sp"></span><button id="web" title="Mở trình duyệt (Facebook, Drive, Sheet…)">🌐 Trình duyệt</button><button id="newchat" class="hidden">+ Chat mới</button><button id="out" class="hidden">Đăng xuất</button></header>
 
 <form id="login">
   <h2>Đăng nhập</h2>
@@ -46,7 +47,7 @@
 <div id="log" class="hidden"></div>
 <div id="box" class="hidden">
   <textarea id="msg" placeholder="Nhập lệnh, ví dụ: đổi giờ đăng bài buổi tối của trang VIB sang 19h30"></textarea>
-  <div class="bar"><span>🔒 Không xem / sao chép code và dữ liệu · Enter để gửi, Shift+Enter xuống dòng</span><span class="sp"></span><button id="send" title="Gửi">↑</button></div>
+  <div class="bar"><span>🔒 Code của tool được bảo mật · gõ "mở facebook", "mở drive" hoặc dán link để mở · Enter gửi, Shift+Enter xuống dòng</span><span class="sp"></span><button id="send" title="Gửi">↑</button></div>
 </div>
 
 <script>
@@ -79,8 +80,15 @@ $('login').onsubmit = async (e) => {
 }
 $('out').onclick = () => { sessionStorage.clear(); token = ''; $('log').innerHTML = ''; show(false) }
 $('newchat').onclick = async () => { await fetch('/api/reset', { method: 'POST', headers: { 'x-token': token } }); $('log').innerHTML = '' }
+// link trong câu trả lời: bấm mở bằng trình duyệt của chính tài khoản đang dùng (Facebook, Drive, Sheet…)
+function openUrl(u) { window.open(u, '_blank', 'noopener') }
 function add(cls, text) {
-  const d = document.createElement('div'); d.className = cls; d.textContent = text
+  const d = document.createElement('div'); d.className = cls
+  const parts = String(text).split(/(https?:\/\/[^\s<>"')\]]+)/g)
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2) { const a = document.createElement('a'); a.href = parts[i]; a.textContent = parts[i]; a.onclick = (e) => { e.preventDefault(); openUrl(parts[i]) }; d.appendChild(a) }
+    else if (parts[i]) d.appendChild(document.createTextNode(parts[i]))
+  }
   $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight
   return d
 }
@@ -88,6 +96,12 @@ async function send() {
   const text = $('msg').value.trim()
   if (!text || $('send').disabled) return
   $('msg').value = ''
+  // gõ thẳng link (hoặc "mở <link>") → mở luôn trong trình duyệt, không cần hỏi AI
+  const direct = text.match(/^(?:mở|mo|open)?\s*(https?:\/\/\S+)$/i)
+  if (direct) { add('t', 'Mở trong trình duyệt: ' + direct[1]); openUrl(direct[1]); return }
+  const site = { 'facebook': 'https://www.facebook.com/', 'fb': 'https://www.facebook.com/', 'drive': 'https://drive.google.com/', 'google drive': 'https://drive.google.com/', 'sheet': 'https://docs.google.com/spreadsheets/', 'google sheet': 'https://docs.google.com/spreadsheets/', 'zalo': 'https://chat.zalo.me/', 'gmail': 'https://mail.google.com/', 'google': 'https://www.google.com/', 'trình duyệt': 'https://www.google.com/', 'youtube': 'https://www.youtube.com/', 'meet': 'https://meet.google.com/' }
+  const m2 = text.toLowerCase().match(/^(?:mở|mo|vào|vao|open)\s+(.+?)\s*$/)
+  if (m2 && site[m2[1]]) { add('t', 'Mở ' + m2[1] + ' trong trình duyệt'); openUrl(site[m2[1]]); return }
   add('time', new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))
   add('u', text)
   $('send').disabled = true
@@ -113,9 +127,9 @@ async function send() {
   finally { wait.remove(); $('send').disabled = false; $('msg').focus() }
 }
 $('send').onclick = send
+$('web').onclick = () => openUrl('https://www.google.com/')
 $('msg').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } })
-// chặn chọn/copy văn bản trả lời ra ngoài (lớp phụ, không thay cho lọc ở server)
-$('log').addEventListener('copy', (e) => { e.preventDefault() })
+// Được copy link, số điện thoại, nội dung bài… — code đã bị server ẩn trước khi tới đây.
 </script>
 </body>
 </html>
