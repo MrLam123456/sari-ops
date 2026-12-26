@@ -583,6 +583,13 @@ const server = http.createServer((req, res) => {
       .then(o => { res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }); res.end(o.trim() || "(không đọc được)"); });
     return;
   }
+  if (url === "/update-now") { // CHỈ PC 1: tải bản ops-server mới nhất từ GitHub ngay (không chờ 30 phút), chạy lại lệnh enforce
+    const ip = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+    if (ip !== "100.91.151.104") { res.writeHead(403); return res.end("chi PC 1"); }
+    lastSelfUpd = 0; scAt = 0;
+    syncProfile().catch(() => {}).then(() => selfUpdate()).catch(e => enfLog("lỗi tự cập nhật: " + e.message));
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }); return res.end("dang kiem tra ban moi");
+  }
   if (url === "/sarichat-check") { // CHỈ PC 1: tài khoản nhân viên đã dùng được Sari Chat chưa (không đọc nội dung chat)
     const ip = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
     if (ip !== "100.91.151.104") { res.writeHead(403); return res.end("chi PC 1"); }
