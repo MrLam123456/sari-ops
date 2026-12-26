@@ -11,6 +11,8 @@
   header { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel) }
   header b { color:#fff; font-size:15px } header .sp { flex:1 } header button { background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:4px 10px; cursor:pointer }
   .lock { color:var(--ok); font-size:12px }
+  .a, .u, .t { user-select:text; -webkit-user-select:text }
+  .acts { display:flex; gap:6px; margin-top:-4px } .acts button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:6px; padding:2px 8px; font-size:12px; cursor:pointer } .acts button:hover { color:#fff; border-color:var(--accent) }
   #log a { color:#4fc1ff; text-decoration:underline; cursor:pointer; word-break:break-all }
   #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px }
   .u { align-self:flex-end; max-width:80%; background:var(--user); border:1px solid var(--line); border-radius:10px; padding:8px 12px; white-space:pre-wrap }
@@ -33,7 +35,7 @@
 </style>
 </head>
 <body>
-<header><b>Sari Chat</b><span id="where" class="lock"></span><span class="sp"></span><button id="web" title="Mở trình duyệt (Facebook, Drive, Sheet…)">🌐 Trình duyệt</button><button id="newchat" class="hidden">+ Chat mới</button><button id="out" class="hidden">Đăng xuất</button></header>
+<header><b>Sari Chat</b><span style="color:var(--dim);font-size:11px">bản 26/12</span><span id="where" class="lock"></span><span class="sp"></span><button id="web" title="Mở trình duyệt (Facebook, Drive, Sheet…)">🌐 Trình duyệt</button><button id="newchat" class="hidden">+ Chat mới</button><button id="out" class="hidden">Đăng xuất</button></header>
 
 <form id="login">
   <h2>Đăng nhập</h2>
@@ -89,7 +91,19 @@ function add(cls, text) {
     if (i % 2) { const a = document.createElement('a'); a.href = parts[i]; a.textContent = parts[i]; a.onclick = (e) => { e.preventDefault(); openUrl(parts[i]) }; d.appendChild(a) }
     else if (parts[i]) d.appendChild(document.createTextNode(parts[i]))
   }
-  $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight
+  $('log').appendChild(d)
+  if (cls === 'a') { // nút dưới mỗi câu trả lời: chép, hoặc đưa đoạn đang bôi đen (hoặc cả câu) vào ô chat để ra lệnh tiếp
+    const bar = document.createElement('div'); bar.className = 'acts'
+    const pick = () => { const s = String(getSelection()); return s && d.contains(getSelection().anchorNode) ? s : String(text) }
+    const b1 = document.createElement('button'); b1.textContent = '📋 Chép'
+    b1.onmousedown = (e) => e.preventDefault()
+    b1.onclick = async () => { const t = pick(); try { await navigator.clipboard.writeText(t) } catch { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove() } b1.textContent = '✓ Đã chép'; setTimeout(() => (b1.textContent = '📋 Chép'), 1500) }
+    const b2 = document.createElement('button'); b2.textContent = '↩ Đưa vào ô chat'
+    b2.onmousedown = (e) => e.preventDefault()
+    b2.onclick = () => { const m = $('msg'); m.value = (m.value ? m.value + '\n' : '') + pick(); m.focus() }
+    bar.append(b1, b2); $('log').appendChild(bar)
+  }
+  $('log').scrollTop = $('log').scrollHeight
   return d
 }
 async function send() {
