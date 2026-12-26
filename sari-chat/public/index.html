@@ -12,6 +12,11 @@
   header b { color:#fff; font-size:15px } header .sp { flex:1 } header button { background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:4px 10px; cursor:pointer }
   .lock { color:var(--ok); font-size:12px }
   .a, .u, .t { user-select:text; -webkit-user-select:text }
+  #pics { display:flex; flex-wrap:wrap; gap:8px; padding:8px 12px 0 } #pics:empty { display:none }
+  #pics .p { position:relative } #pics img { height:64px; border-radius:6px; border:1px solid var(--line) }
+  #pics .p b { position:absolute; top:-6px; right:-6px; background:var(--warnb); color:#fff; border-radius:50%; width:18px; height:18px; font-size:12px; line-height:18px; text-align:center; cursor:pointer }
+  .u img { max-width:240px; max-height:180px; border-radius:6px; display:block; margin-top:6px }
+  #attach { background:none; border:0; font-size:16px; cursor:pointer; padding:0 4px }
   .acts { display:flex; gap:6px; margin-top:-4px } .acts button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:6px; padding:2px 8px; font-size:12px; cursor:pointer } .acts button:hover { color:#fff; border-color:var(--accent) }
   #log a { color:#4fc1ff; text-decoration:underline; cursor:pointer; word-break:break-all }
   #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px }
@@ -35,7 +40,7 @@
 </style>
 </head>
 <body>
-<header><b>Sari Chat</b><span style="color:var(--dim);font-size:11px">bản 26/12</span><span id="where" class="lock"></span><span class="sp"></span><button id="web" title="Mở trình duyệt (Facebook, Drive, Sheet…)">🌐 Trình duyệt</button><button id="newchat" class="hidden">+ Chat mới</button><button id="out" class="hidden">Đăng xuất</button></header>
+<header><b>Sari Chat</b><span style="color:var(--dim);font-size:11px">bản 26/12b</span><span id="where" class="lock"></span><span class="sp"></span><button id="web" title="Mở trình duyệt (Facebook, Drive, Sheet…)">🌐 Trình duyệt</button><button id="newchat" class="hidden">+ Chat mới</button><button id="out" class="hidden">Đăng xuất</button></header>
 
 <form id="login">
   <h2>Đăng nhập</h2>
@@ -48,8 +53,9 @@
 
 <div id="log" class="hidden"></div>
 <div id="box" class="hidden">
+  <div id="pics"></div>
   <textarea id="msg" placeholder="Nhập lệnh, ví dụ: đổi giờ đăng bài buổi tối của trang VIB sang 19h30"></textarea>
-  <div class="bar"><span>🔒 Code của tool được bảo mật · gõ "mở facebook", "mở drive" hoặc dán link để mở · Enter gửi, Shift+Enter xuống dòng</span><span class="sp"></span><button id="send" title="Gửi">↑</button></div>
+  <div class="bar"><button id="attach" title="Đính kèm ảnh chụp màn hình">📎</button><input id="file" type="file" accept="image/*" multiple class="hidden"><span>🔒 Code của tool được bảo mật · dán ảnh chụp (Ctrl+V) hoặc 📎 · gõ "mở facebook" / dán link để mở · Enter gửi, Shift+Enter xuống dòng</span><span class="sp"></span><button id="send" title="Gửi">↑</button></div>
 </div>
 
 <script>
@@ -106,22 +112,43 @@ function add(cls, text) {
   $('log').scrollTop = $('log').scrollHeight
   return d
 }
+// ── ảnh chụp màn hình: dán (Ctrl+V), kéo thả, hoặc bấm 📎 ──
+let pics = []
+function addPic(file) {
+  if (!file || !/^image\//.test(file.type) || pics.length >= 4) return
+  if (file.size > 6 * 1024 * 1024) return alert('Ảnh quá lớn (tối đa 6 MB).')
+  const r = new FileReader()
+  r.onload = () => { pics.push(r.result); drawPics() }
+  r.readAsDataURL(file)
+}
+function drawPics() {
+  $('pics').innerHTML = ''
+  pics.forEach((src, i) => { const p = document.createElement('div'); p.className = 'p'; const im = new Image(); im.src = src; const x = document.createElement('b'); x.textContent = '×'; x.title = 'Bỏ ảnh'; x.onclick = () => { pics.splice(i, 1); drawPics() }; p.append(im, x); $('pics').appendChild(p) })
+}
+$('msg').addEventListener('paste', (e) => { const fs = [...(e.clipboardData?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()); if (fs.some((f) => f && /^image\//.test(f.type))) { e.preventDefault(); fs.forEach(addPic) } })
+$('box').addEventListener('dragover', (e) => e.preventDefault())
+$('box').addEventListener('drop', (e) => { e.preventDefault(); [...e.dataTransfer.files].forEach(addPic) })
+$('attach').onclick = () => $('file').click()
+$('file').onchange = () => { [...$('file').files].forEach(addPic); $('file').value = '' }
+
 async function send() {
   const text = $('msg').value.trim()
-  if (!text || $('send').disabled) return
-  $('msg').value = ''
+  const images = pics
+  if ((!text && !images.length) || $('send').disabled) return
+  $('msg').value = ''; pics = []; drawPics()
   // gõ thẳng link (hoặc "mở <link>") → mở luôn trong trình duyệt, không cần hỏi AI
-  const direct = text.match(/^(?:mở|mo|open)?\s*(https?:\/\/\S+)$/i)
+  const direct = images.length ? null : text.match(/^(?:mở|mo|open)?\s*(https?:\/\/\S+)$/i)
   if (direct) { add('t', 'Mở trong trình duyệt: ' + direct[1]); openUrl(direct[1]); return }
   const site = { 'facebook': 'https://www.facebook.com/', 'fb': 'https://www.facebook.com/', 'drive': 'https://drive.google.com/', 'google drive': 'https://drive.google.com/', 'sheet': 'https://docs.google.com/spreadsheets/', 'google sheet': 'https://docs.google.com/spreadsheets/', 'zalo': 'https://chat.zalo.me/', 'gmail': 'https://mail.google.com/', 'google': 'https://www.google.com/', 'trình duyệt': 'https://www.google.com/', 'youtube': 'https://www.youtube.com/', 'meet': 'https://meet.google.com/' }
   const m2 = text.toLowerCase().match(/^(?:mở|mo|vào|vao|open)\s+(.+?)\s*$/)
-  if (m2 && site[m2[1]]) { add('t', 'Mở ' + m2[1] + ' trong trình duyệt'); openUrl(site[m2[1]]); return }
+  if (!images.length && m2 && site[m2[1]]) { add('t', 'Mở ' + m2[1] + ' trong trình duyệt'); openUrl(site[m2[1]]); return }
   add('time', new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))
-  add('u', text)
+  const ub = add('u', text || '(ảnh chụp màn hình)')
+  for (const src of images) { const im = new Image(); im.src = src; ub.appendChild(im) }
   $('send').disabled = true
   const wait = add('t', 'Đang xử lý…')
   try {
-    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': token }, body: JSON.stringify({ text }) })
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': token }, body: JSON.stringify({ text, images }) })
     if (r.status === 401) { add('w', 'Hết phiên, đăng nhập lại.'); $('out').click(); return }
     if (!r.ok) { add('w', (await r.json()).error || 'Lỗi'); return }
     const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = ''

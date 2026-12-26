@@ -106,13 +106,18 @@ ${room.rules ? '7. ' + room.rules + String.fromCharCode(10) : ''}8. Trả lời 
 }
 const LABEL = { Bash: 'Chạy lệnh', Read: 'Đọc file', Edit: 'Sửa file', Write: 'Ghi file', Glob: 'Tìm file', Grep: 'Tìm trong code' }
 
-function chat(sess, room, text, send) {
+const UPLOADS = path.join(DIR, 'uploads')
+function cleanUploads() { // xoá ảnh dán quá 7 ngày
+  try { for (const d of fs.readdirSync(UPLOADS)) if (/^\d{4}-\d\d-\d\d$/.test(d) && Date.now() - Date.parse(d) > 7 * 86400000) fs.rmSync(path.join(UPLOADS, d), { recursive: true, force: true }) } catch {}
+}
+cleanUploads(); setInterval(cleanUploads, 6 * 3600000)
+function chat(sess, room, text, extraDirs, send) {
   return new Promise((resolve) => {
     const args = ['-p', text, '--restricted', '--strict-mcp-config', '--tools', 'Read,Glob,Grep,Edit,Write' + ((room.bash || []).length ? ',Bash' : ''),
       '--permission-mode', 'acceptEdits', '--output-format', 'stream-json', '--verbose',
       '--settings', settingsJson(room), '--append-system-prompt', systemPrompt(room)]
     if (CFG.model) args.push('--model', CFG.model)
-    for (const d of room.addDirs || []) if (fs.existsSync(d)) args.push('--add-dir', d)
+    for (const d of [...(room.addDirs || []), ...extraDirs]) if (fs.existsSync(d)) args.push('--add-dir', d)
     if (sess.claudeSession) args.push('--resume', sess.claudeSession)
     const env = { ...process.env }
     delete env.ANTHROPIC_API_KEY // luôn dùng tài khoản Claude đã đăng nhập, không tính tiền API
@@ -163,10 +168,10 @@ function chat(sess, room, text, send) {
 }
 
 // ── HTTP ──────────────────────────────────────────────────────────────────
-const body = (req) =>
+const body = (req, max = 200000) =>
   new Promise((res) => {
     let s = ''
-    req.on('data', (c) => (s += c).length > 200000 && req.destroy())
+    req.on('data', (c) => (s += c).length > max && req.destroy())
     req.on('end', () => {
       try {
         res(JSON.parse(s || '{}'))
@@ -212,8 +217,24 @@ http
       if (!sess) return json(res, 401, { error: 'Hết phiên, đăng nhập lại.' })
       if (sess.busy) return json(res, 409, { error: 'Đang xử lý yêu cầu trước.' })
       const room = CFG.rooms.find((r) => r.id === sess.room)
-      const text = String((await body(req)).text || '').trim().slice(0, 4000)
-      if (!text) return json(res, 400, { error: 'Trống.' })
+      const b = await body(req, 25 * 1024 * 1024)
+      let text = String(b.text || '').trim().slice(0, 4000)
+      // ảnh chụp màn hình dán vào khung chat → lưu tạm trong uploads/<ngày>/ (tự xoá sau 7 ngày), AI dùng Read để xem
+      const imgs = []
+      for (const im of (Array.isArray(b.images) ? b.images : []).slice(0, 4)) {
+        const m = /^data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(im))
+        if (!m) continue
+        const buf = Buffer.from(m[2], 'base64')
+        if (buf.length > 6 * 1024 * 1024) continue
+        const day = new Date().toISOString().slice(0, 10)
+        const dir = path.join(UPLOADS, day)
+        fs.mkdirSync(dir, { recursive: true })
+        const f = path.join(dir, `${Date.now()}-${crypto.randomBytes(3).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`)
+        fs.writeFileSync(f, buf)
+        imgs.push(f)
+      }
+      if (!text && !imgs.length) return json(res, 400, { error: 'Trống.' })
+      if (imgs.length) text = (text || 'Xem ảnh chụp màn hình và cho biết lỗi gì, cách sửa.') + `\n\n[Nhân viên gửi kèm ${imgs.length} ảnh chụp màn hình. Dùng công cụ Read để xem từng ảnh trước khi trả lời: ${imgs.join(' ; ')}]`
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' })
       const send = (o) => res.write(JSON.stringify(o) + '\n')
       if (isExfil(text)) {
@@ -224,7 +245,7 @@ http
       audit({ room: room.id, staff: sess.staff, msg: text })
       sess.busy = true
       try {
-        await chat(sess, room, text, (o) => {
+        await chat(sess, room, text, imgs.length ? [UPLOADS] : [], (o) => {
           if (o.type === 'text') audit({ room: room.id, staff: sess.staff, reply: o.text.slice(0, 2000) })
           send(o)
         })
