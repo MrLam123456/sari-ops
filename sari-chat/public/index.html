@@ -5,42 +5,85 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sari Chat</title>
 <style>
-  :root { --bg:#1e1e1e; --panel:#252526; --line:#3c3c3c; --text:#cccccc; --dim:#8a8a8a; --accent:#d97757; --user:#2d2d30; --warn:#5a1d1d; --warnb:#f14c4c; --ok:#4ec9b0; }
+  :root { --bg:#1e1e1e; --panel:#252526; --bar:#181818; --line:#3c3c3c; --text:#cccccc; --dim:#8a8a8a; --accent:#d97757; --user:#2d2d30; --warn:#5a1d1d; --warnb:#f14c4c; --ok:#4ec9b0; --blue:#0e639c; }
   * { box-sizing:border-box }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 "Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column }
-  header { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel) }
-  header b { color:#fff; font-size:15px } header .sp { flex:1 } header button { background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:4px 10px; cursor:pointer }
-  .lock { color:var(--ok); font-size:12px }
-  .a, .u, .t { user-select:text; -webkit-user-select:text }
-  #pics { display:flex; flex-wrap:wrap; gap:8px; padding:8px 12px 0 } #pics:empty { display:none }
-  #pics .p { position:relative } #pics img { height:64px; border-radius:6px; border:1px solid var(--line) }
-  #pics .p b { position:absolute; top:-6px; right:-6px; background:var(--warnb); color:#fff; border-radius:50%; width:18px; height:18px; font-size:12px; line-height:18px; text-align:center; cursor:pointer }
-  .u img { max-width:240px; max-height:180px; border-radius:6px; display:block; margin-top:6px }
-  #attach { background:none; border:0; font-size:16px; cursor:pointer; padding:0 4px }
-  .acts { display:flex; gap:6px; margin-top:-4px } .acts button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:6px; padding:2px 8px; font-size:12px; cursor:pointer } .acts button:hover { color:#fff; border-color:var(--accent) }
-  #log a { color:#4fc1ff; text-decoration:underline; cursor:pointer; word-break:break-all }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 "Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; overflow:hidden }
+  button { font:inherit }
+  .hidden { display:none !important }
+  /* thanh trên cùng */
+  #top { display:flex; align-items:center; gap:8px; height:38px; padding:0 10px; background:var(--bar); border-bottom:1px solid var(--line); flex:none }
+  #top .logo { color:var(--accent); font-weight:700 } #top .ver { color:var(--dim); font-size:11px }
+  #top .menu { background:none; border:0; color:var(--text); padding:3px 8px; border-radius:4px; cursor:pointer } #top .menu:hover { background:#2a2d2e }
+  #qs { flex:1; max-width:520px; margin:0 auto; position:relative }
+  #qs input { width:100%; background:#2a2a2a; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:4px 10px; font:inherit; font-size:13px; text-align:center }
+  #qs input:focus { outline:1px solid var(--blue); text-align:left }
+  #top .ic { background:none; border:0; color:var(--text); width:30px; height:28px; border-radius:4px; cursor:pointer; font-size:15px } #top .ic:hover { background:#2a2d2e }
+  #where { color:var(--ok); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:260px }
+  /* khung chính */
+  #main { flex:1; display:flex; min-height:0 }
+  #act { width:48px; background:var(--bar); border-right:1px solid var(--line); display:flex; flex-direction:column; align-items:center; padding-top:4px; gap:2px; flex:none }
+  #act button { width:48px; height:46px; background:none; border:0; border-left:2px solid transparent; color:#858585; font-size:20px; cursor:pointer; position:relative }
+  #act button:hover { color:#fff } #act button.on { color:#fff; border-left-color:var(--accent) }
+  #act .sp { flex:1 }
+  #side { width:270px; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; flex:none }
+  #side h3 { margin:0; padding:10px 14px 6px; font-size:11px; letter-spacing:.06em; color:var(--dim); text-transform:uppercase }
+  #sidebody { flex:1; overflow-y:auto; padding:0 8px 12px; font-size:13px }
+  #sidebody input, #sidebody select { width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:5px 8px; font:inherit; font-size:13px; margin-bottom:8px }
+  .it { padding:5px 8px; border-radius:4px; cursor:pointer; word-break:break-all } .it:hover { background:#2a2d2e }
+  .it small { display:block; color:var(--dim); font-size:11px }
+  .note { color:var(--dim); font-size:12px; padding:4px 6px }
+  .lbl { color:var(--dim); font-size:12px; margin:8px 2px 3px }
+  #center { flex:1; display:flex; flex-direction:column; min-width:0 }
   #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px }
   .u { align-self:flex-end; max-width:80%; background:var(--user); border:1px solid var(--line); border-radius:10px; padding:8px 12px; white-space:pre-wrap }
+  .u img { max-width:240px; max-height:180px; border-radius:6px; display:block; margin-top:6px }
   .a { max-width:92%; white-space:pre-wrap }
   .t { color:var(--dim); font-size:12px; padding-left:4px } .t::before { content:"⚙ " }
   .w { background:var(--warn); border:1px solid var(--warnb); border-radius:8px; padding:10px 12px; color:#ffd0d0 }
   .time { text-align:right; color:var(--dim); font-size:11px }
-  #box { margin:0 16px 16px; border:1px solid var(--accent); border-radius:10px; background:var(--panel) }
-  #box textarea { width:100%; min-height:56px; max-height:200px; resize:vertical; background:transparent; color:var(--text); border:0; outline:0; padding:12px; font:inherit }
-  #box .bar { display:flex; align-items:center; gap:8px; padding:6px 10px; border-top:1px solid var(--line); color:var(--dim); font-size:12px }
-  #box .bar .sp { flex:1 } #send { background:var(--accent); border:0; color:#fff; border-radius:8px; width:34px; height:30px; font-size:16px; cursor:pointer }
-  #send:disabled { opacity:.4 }
+  .a, .u, .t { user-select:text }
+  .acts { display:flex; gap:6px; margin-top:-4px } .acts button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:6px; padding:2px 8px; font-size:12px; cursor:pointer } .acts button:hover { color:#fff; border-color:var(--accent) }
+  #log a { color:#4fc1ff; text-decoration:underline; cursor:pointer; word-break:break-all }
+  /* ô nhập lệnh */
+  #box { margin:0 16px 14px; border:1px solid var(--accent); border-radius:10px; background:var(--panel); position:relative }
+  #chips { display:flex; flex-wrap:wrap; gap:8px; padding:8px 12px 0 } #chips:empty { display:none }
+  .chip { position:relative; display:flex; align-items:center; gap:6px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:3px 22px 3px 6px; font-size:12px; max-width:220px }
+  .chip img { height:48px; border-radius:4px } .chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .chip b { position:absolute; top:-7px; right:-7px; background:var(--warnb); color:#fff; border-radius:50%; width:18px; height:18px; font-size:12px; line-height:18px; text-align:center; cursor:pointer }
+  #msg { width:100%; min-height:56px; max-height:220px; resize:vertical; background:transparent; color:var(--text); border:0; outline:0; padding:12px; font:inherit; display:block }
+  #bar { display:flex; align-items:center; gap:6px; padding:6px 8px; border-top:1px solid var(--line); color:var(--dim); font-size:12px; flex-wrap:wrap }
+  #bar .b { background:none; border:1px solid transparent; color:var(--text); border-radius:6px; min-width:30px; height:28px; cursor:pointer; padding:0 7px; font-size:14px }
+  #bar .b:hover { border-color:var(--line) } #bar .b.on { border-color:var(--accent); color:#fff }
+  #bar select { background:#2a2a2a; color:var(--text); border:1px solid var(--line); border-radius:14px; padding:3px 8px; font:inherit; font-size:12px; cursor:pointer }
+  #bar .sp { flex:1 }
+  #send { background:var(--accent); border:0; color:#fff; border-radius:8px; width:34px; height:30px; font-size:16px; cursor:pointer } #send.stop { background:#555 }
+  #mic.rec { color:var(--warnb); border-color:var(--warnb) }
+  .pop { position:absolute; bottom:calc(100% - 40px); left:8px; background:#252526; border:1px solid var(--line); border-radius:10px; padding:6px; min-width:250px; box-shadow:0 8px 24px #0008; z-index:5 }
+  .pop .o { display:flex; gap:10px; align-items:center; padding:8px 10px; border-radius:6px; cursor:pointer } .pop .o:hover { background:#2a2d2e }
+  .pop .o i { font-style:normal; width:20px; text-align:center } .pop .o small { color:var(--dim); margin-left:auto; font-size:11px }
+  #hint { color:var(--dim); font-size:11px; padding:0 16px 6px; margin-top:-8px }
+  /* đăng nhập */
   #login { margin:auto; width:min(380px, calc(100% - 32px)); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:22px }
   #login h2 { margin:0 0 4px; color:#fff } #login p { color:var(--dim); margin:0 0 16px; font-size:13px }
   #login label { display:block; margin:10px 0 4px; font-size:12px; color:var(--dim) }
   #login input, #login select { width:100%; padding:8px 10px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; font:inherit }
-  #login button { margin-top:16px; width:100%; padding:9px; background:var(--accent); color:#fff; border:0; border-radius:8px; font:inherit; cursor:pointer }
+  #login button { margin-top:16px; width:100%; padding:9px; background:var(--accent); color:#fff; border:0; border-radius:8px; cursor:pointer }
   #err { color:var(--warnb); font-size:13px; min-height:18px; margin-top:8px }
-  .hidden { display:none !important }
+  @media (max-width:760px) { #side { display:none } #qs { display:none } }
 </style>
 </head>
 <body>
-<header><b>Sari Chat</b><span style="color:var(--dim);font-size:11px">bản 26/12b</span><span id="where" class="lock"></span><span class="sp"></span><button id="web" title="Mở trình duyệt (Facebook, Drive, Sheet…)">🌐 Trình duyệt</button><button id="newchat" class="hidden">+ Chat mới</button><button id="out" class="hidden">Đăng xuất</button></header>
+<div id="top">
+  <span class="logo">Sari Chat</span><span class="ver">bản 26/12c</span>
+  <button class="menu" id="mFile" title="Chat mới">Chat mới</button>
+  <button class="menu" id="mFind" title="Tìm file của tool để thêm vào câu lệnh">Tìm file</button>
+  <button class="menu" id="mHist" title="Lịch sử lệnh và các lần sửa">Lịch sử</button>
+  <div id="qs"><input id="qsi" placeholder="🔍 Tìm file của tool (gõ tên) — Enter để thêm vào câu lệnh" autocomplete="off"></div>
+  <span id="where"></span>
+  <button class="ic" id="tSide" title="Ẩn/hiện thanh bên">◧</button>
+  <button class="ic" id="tWeb" title="Mở trình duyệt">🌐</button>
+  <button class="ic hidden" id="out" title="Đăng xuất">⏻</button>
+</div>
 
 <form id="login">
   <h2>Đăng nhập</h2>
@@ -51,45 +94,90 @@
   <button>Vào</button><div id="err"></div>
 </form>
 
-<div id="log" class="hidden"></div>
-<div id="box" class="hidden">
-  <div id="pics"></div>
-  <textarea id="msg" placeholder="Nhập lệnh, ví dụ: đổi giờ đăng bài buổi tối của trang VIB sang 19h30"></textarea>
-  <div class="bar"><button id="attach" title="Đính kèm ảnh chụp màn hình">📎</button><input id="file" type="file" accept="image/*" multiple class="hidden"><span>🔒 Code của tool được bảo mật · dán ảnh chụp (Ctrl+V) hoặc 📎 · gõ "mở facebook" / dán link để mở · Enter gửi, Shift+Enter xuống dòng</span><span class="sp"></span><button id="send" title="Gửi">↑</button></div>
+<div id="main" class="hidden">
+  <nav id="act">
+    <button data-p="chat" class="on" title="Chat">💬</button>
+    <button data-p="files" title="File của tool (thêm vào câu lệnh)">📁</button>
+    <button data-p="search" title="Tìm file">🔍</button>
+    <button data-p="hist" title="Lịch sử lệnh và các lần sửa">🕘</button>
+    <button data-p="tasks" title="Lệnh nhanh">⚡</button>
+    <button data-p="web" title="Trình duyệt: Facebook, Drive, Sheet…">🌐</button>
+    <span class="sp"></span>
+    <button data-p="me" title="Tài khoản">👤</button>
+    <button data-p="set" title="Cài đặt AI">⚙️</button>
+  </nav>
+  <aside id="side"><h3 id="sidet"></h3><div id="sidebody"></div></aside>
+  <section id="center">
+    <div id="log"></div>
+    <div id="box">
+      <div id="plus" class="pop hidden">
+        <div class="o" data-a="up"><i>⤒</i>Tải file / ảnh từ máy<small>ảnh, pdf, txt, csv, log</small></div>
+        <div class="o" data-a="ctx"><i>📄</i>Thêm ngữ cảnh (file của tool)<small>@tên file</small></div>
+        <div class="o" data-a="web"><i>🌐</i><span id="webl">Cho AI tìm trên web</span><small id="webs">tắt</small></div>
+      </div>
+      <div id="slash" class="pop hidden"></div>
+      <div id="chips"></div>
+      <textarea id="msg" placeholder="Nhập lệnh… ( / lệnh nhanh · @ thêm file · Ctrl+V dán ảnh )"></textarea>
+      <div id="bar">
+        <button class="b" id="bPlus" title="Thêm: tải file, ngữ cảnh, web">＋</button>
+        <button class="b" id="bSlash" title="Lệnh nhanh">/</button>
+        <select id="mode" title="Chế độ"><option value="edit">✎ Tự sửa</option><option value="plan">👁 Chỉ xem / lên kế hoạch</option></select>
+        <select id="model" title="Model AI"><option value="">Model mặc định</option><option value="opus">Opus · mạnh nhất</option><option value="sonnet">Sonnet · nhanh</option><option value="haiku">Haiku · tiết kiệm</option></select>
+        <select id="effort" title="Mức suy nghĩ"><option value="">Suy nghĩ: mặc định</option><option value="low">Thấp · nhanh</option><option value="medium">Vừa</option><option value="high">Cao · kỹ</option></select>
+        <span class="sp"></span>
+        <span id="webOn" class="hidden" style="color:var(--ok)">🌐 web bật</span>
+        <button class="b" id="mic" title="Nói để nhập (tiếng Việt)">🎤</button>
+        <button id="send" title="Gửi (Enter)">↑</button>
+      </div>
+      <input id="file" type="file" multiple class="hidden" accept="image/*,.pdf,.txt,.log,.csv,.md,.json,.html,.xml">
+    </div>
+    <div id="hint">🔒 Code của tool được bảo mật · Enter gửi, Shift+Enter xuống dòng</div>
+  </section>
 </div>
 
 <script>
 const $ = (id) => document.getElementById(id)
-let token = sessionStorage.getItem('sc_token') || ''
-let roomName = sessionStorage.getItem('sc_room') || ''
+const ss = { get: (k) => { try { return sessionStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { sessionStorage.setItem(k, v) } catch {} }, clear: () => { try { sessionStorage.clear() } catch {} } }
+const ls = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch {} } }
+let token = ss.get('sc_token') || ''
+let roomName = ss.get('sc_room') || ''
+let webOn = false, busy = false
+const H = (o) => ({ 'x-token': token, ...(o || {}) })
 function show(logged) {
   $('login').classList.toggle('hidden', logged)
-  for (const id of ['log', 'box', 'newchat', 'out']) $(id).classList.toggle('hidden', !logged)
+  $('main').classList.toggle('hidden', !logged)
+  $('out').classList.toggle('hidden', !logged)
   $('where').textContent = logged ? '🔒 ' + roomName : ''
-  if (logged) $('msg').focus()
+  if (logged) { $('msg').focus(); panel(ls.get('sc_panel') || 'tasks') }
 }
 fetch('/api/rooms').then((r) => r.json()).then((d) => {
   $('room').innerHTML = d.rooms.map((r) => `<option value="${r.id}">${r.name}</option>`).join('')
   const want = new URLSearchParams(location.search).get('room')
   if (want && d.rooms.some((r) => r.id === want)) { $('room').value = want; document.title = 'Sari Chat · ' + d.rooms.find((r) => r.id === want).name }
-  if (d.pc) $('pc').textContent = `Máy ${d.pc}. Chat để ra lệnh kiểm tra, sửa tool của phòng. Mọi tin nhắn đều được ghi lại.` + (d.hasKey ? '' : ' (Chưa cài API key)')
+  if (d.pc) $('pc').textContent = `Máy ${d.pc}. Chat để ra lệnh kiểm tra, sửa tool của phòng. Mọi tin nhắn đều được ghi lại.`
 })
+for (const k of ['mode', 'model', 'effort']) { const v = ls.get('sc_' + k); if (v !== null) $(k).value = v; $(k).onchange = () => ls.set('sc_' + k, $(k).value) }
 show(!!token)
 $('login').onsubmit = async (e) => {
-  e.preventDefault()
-  $('err').textContent = ''
+  e.preventDefault(); $('err').textContent = ''
   const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ room: $('room').value, staff: $('staff').value, pin: $('pin').value }) })
   const d = await r.json()
   if (!r.ok) return ($('err').textContent = d.error || 'Lỗi')
   token = d.token; roomName = d.room + ' · ' + $('staff').value
-  sessionStorage.setItem('sc_token', token); sessionStorage.setItem('sc_room', roomName)
-  $('pin').value = ''
-  show(true)
+  ss.set('sc_token', token); ss.set('sc_room', roomName); ss.set('sc_staff', $('staff').value)
+  $('pin').value = ''; show(true)
 }
-$('out').onclick = () => { sessionStorage.clear(); token = ''; $('log').innerHTML = ''; show(false) }
-$('newchat').onclick = async () => { await fetch('/api/reset', { method: 'POST', headers: { 'x-token': token } }); $('log').innerHTML = '' }
-// link trong câu trả lời: bấm mở bằng trình duyệt của chính tài khoản đang dùng (Facebook, Drive, Sheet…)
+function logout() { ss.clear(); token = ''; $('log').innerHTML = ''; show(false) }
+$('out').onclick = logout
+async function newChat() { await fetch('/api/reset', { method: 'POST', headers: H() }); $('log').innerHTML = ''; $('msg').focus() }
+$('mFile').onclick = newChat
+
+// ── mở link bằng trình duyệt của tài khoản đang dùng ──
 function openUrl(u) { window.open(u, '_blank', 'noopener') }
+const SITES = { 'Facebook': 'https://www.facebook.com/', 'Google Drive': 'https://drive.google.com/', 'Google Sheet': 'https://docs.google.com/spreadsheets/', 'Zalo Web': 'https://chat.zalo.me/', 'Gmail': 'https://mail.google.com/', 'Google Meet': 'https://meet.google.com/', 'Google': 'https://www.google.com/', 'YouTube': 'https://www.youtube.com/' }
+$('tWeb').onclick = () => openUrl('https://www.google.com/')
+
+// ── tin nhắn ──
 function add(cls, text) {
   const d = document.createElement('div'); d.className = cls
   const parts = String(text).split(/(https?:\/\/[^\s<>"')\]]+)/g)
@@ -98,58 +186,178 @@ function add(cls, text) {
     else if (parts[i]) d.appendChild(document.createTextNode(parts[i]))
   }
   $('log').appendChild(d)
-  if (cls === 'a') { // nút dưới mỗi câu trả lời: chép, hoặc đưa đoạn đang bôi đen (hoặc cả câu) vào ô chat để ra lệnh tiếp
+  if (cls === 'a') {
     const bar = document.createElement('div'); bar.className = 'acts'
     const pick = () => { const s = String(getSelection()); return s && d.contains(getSelection().anchorNode) ? s : String(text) }
-    const b1 = document.createElement('button'); b1.textContent = '📋 Chép'
-    b1.onmousedown = (e) => e.preventDefault()
+    const b1 = document.createElement('button'); b1.textContent = '📋 Chép'; b1.onmousedown = (e) => e.preventDefault()
     b1.onclick = async () => { const t = pick(); try { await navigator.clipboard.writeText(t) } catch { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove() } b1.textContent = '✓ Đã chép'; setTimeout(() => (b1.textContent = '📋 Chép'), 1500) }
-    const b2 = document.createElement('button'); b2.textContent = '↩ Đưa vào ô chat'
-    b2.onmousedown = (e) => e.preventDefault()
-    b2.onclick = () => { const m = $('msg'); m.value = (m.value ? m.value + '\n' : '') + pick(); m.focus() }
+    const b2 = document.createElement('button'); b2.textContent = '↩ Đưa vào ô chat'; b2.onmousedown = (e) => e.preventDefault()
+    b2.onclick = () => { insert(pick()) }
     bar.append(b1, b2); $('log').appendChild(bar)
   }
   $('log').scrollTop = $('log').scrollHeight
   return d
 }
-// ── ảnh chụp màn hình: dán (Ctrl+V), kéo thả, hoặc bấm 📎 ──
-let pics = []
-function addPic(file) {
-  if (!file || !/^image\//.test(file.type) || pics.length >= 4) return
-  if (file.size > 6 * 1024 * 1024) return alert('Ảnh quá lớn (tối đa 6 MB).')
-  const r = new FileReader()
-  r.onload = () => { pics.push(r.result); drawPics() }
-  r.readAsDataURL(file)
-}
-function drawPics() {
-  $('pics').innerHTML = ''
-  pics.forEach((src, i) => { const p = document.createElement('div'); p.className = 'p'; const im = new Image(); im.src = src; const x = document.createElement('b'); x.textContent = '×'; x.title = 'Bỏ ảnh'; x.onclick = () => { pics.splice(i, 1); drawPics() }; p.append(im, x); $('pics').appendChild(p) })
-}
-$('msg').addEventListener('paste', (e) => { const fs = [...(e.clipboardData?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()); if (fs.some((f) => f && /^image\//.test(f.type))) { e.preventDefault(); fs.forEach(addPic) } })
-$('box').addEventListener('dragover', (e) => e.preventDefault())
-$('box').addEventListener('drop', (e) => { e.preventDefault(); [...e.dataTransfer.files].forEach(addPic) })
-$('attach').onclick = () => $('file').click()
-$('file').onchange = () => { [...$('file').files].forEach(addPic); $('file').value = '' }
+function insert(t, sep) { const m = $('msg'); const s = m.selectionStart ?? m.value.length; const pre = m.value.slice(0, s), post = m.value.slice(m.selectionEnd ?? s); const add = (pre && !/\s$/.test(pre) ? (sep ?? '\n') : '') + t + ' '; m.value = pre + add + post; m.focus(); m.selectionStart = m.selectionEnd = (pre + add).length }
 
+// ── file đính kèm: dán, kéo thả, ＋ → tải lên ──
+let files = []
+const OKX = /\.(png|jpe?g|gif|webp|pdf|txt|log|csv|md|json|html|xml)$/i
+function addFile(f) {
+  if (!f || files.length >= 6) return
+  const name = f.name || 'anh-chup.png'
+  if (!/^image\//.test(f.type) && !OKX.test(name)) return alert('Chỉ gửi được ảnh, pdf, txt, log, csv, md, json, html, xml.')
+  if (f.size > 10 * 1024 * 1024) return alert('File quá lớn (tối đa 10 MB).')
+  const r = new FileReader(); r.onload = () => { files.push({ name, data: r.result, img: /^image\//.test(f.type) }); drawChips() }; r.readAsDataURL(f)
+}
+function drawChips() {
+  $('chips').innerHTML = ''
+  files.forEach((f, i) => { const c = document.createElement('div'); c.className = 'chip'; if (f.img) { const im = new Image(); im.src = f.data; c.appendChild(im) } else { const s = document.createElement('span'); s.textContent = '📄 ' + f.name; c.appendChild(s) } const x = document.createElement('b'); x.textContent = '×'; x.title = 'Bỏ'; x.onclick = () => { files.splice(i, 1); drawChips() }; c.appendChild(x); $('chips').appendChild(c) })
+}
+$('msg').addEventListener('paste', (e) => { const fs = [...(e.clipboardData?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()); if (fs.length) { e.preventDefault(); fs.forEach(addFile) } })
+$('box').addEventListener('dragover', (e) => e.preventDefault())
+$('box').addEventListener('drop', (e) => { e.preventDefault(); [...e.dataTransfer.files].forEach(addFile) })
+$('file').onchange = () => { [...$('file').files].forEach(addFile); $('file').value = '' }
+
+// ── menu ＋ ──
+function closePops() { $('plus').classList.add('hidden'); $('slash').classList.add('hidden') }
+$('bPlus').onclick = (e) => { e.stopPropagation(); $('slash').classList.add('hidden'); $('plus').classList.toggle('hidden') }
+document.addEventListener('click', (e) => { if (!e.target.closest('.pop')) closePops() })
+$('plus').onclick = (e) => {
+  const o = e.target.closest('.o'); if (!o) return
+  closePops()
+  if (o.dataset.a === 'up') $('file').click()
+  if (o.dataset.a === 'ctx') panel('files', true)
+  if (o.dataset.a === 'web') setWeb(!webOn)
+}
+function setWeb(v) { webOn = v; $('webs').textContent = v ? 'BẬT' : 'tắt'; $('webOn').classList.toggle('hidden', !v) }
+
+// ── menu / (lệnh nhanh) ──
+const TASKS = [
+  ['/kiemtra', 'Kiểm tra tình trạng', 'Kiểm tra tình trạng tool hôm nay: có chạy bình thường không, có lỗi gì không? Trả lời ngắn.'],
+  ['/loi', 'Tìm lỗi trong nhật ký', 'Đọc nhật ký (log) mới nhất của tool, liệt kê các lỗi hôm nay, nguyên nhân và cách sửa.'],
+  ['/sua', 'Sửa lỗi theo mô tả', 'Sửa lỗi sau: '],
+  ['/anh', 'Xem ảnh lỗi', 'Xem ảnh chụp màn hình đính kèm, cho biết lỗi gì và sửa giúp.'],
+  ['/giaithich', 'Giải thích tool', 'Giải thích ngắn gọn tool này làm gì, chạy lúc nào, lấy dữ liệu ở đâu (không đưa code).'],
+  ['/caidat', 'Xem cấu hình', 'Cho biết các cài đặt chính của tool hiện tại (giờ chạy, trang/nhóm, bật/tắt) bằng lời.'],
+  ['/doi', 'Đổi cài đặt', 'Đổi cài đặt sau: '],
+  ['/kehoach', 'Lên kế hoạch trước', 'Chưa sửa gì. Hãy kiểm tra và nêu kế hoạch sửa (sửa gì, ở đâu, rủi ro) cho việc sau: '],
+  ['/hoantac', 'Hoàn tác lần sửa trước', 'Hoàn tác (đưa về như cũ) thay đổi bạn vừa làm ở lượt trước, rồi báo đã đưa về những gì.'],
+  ['/github', 'Lưu lên GitHub', 'Lưu các thay đổi vừa sửa lên GitHub (nếu phòng này được phép), báo lại đã lưu gì.'],
+]
+function drawSlash(q) {
+  const f = TASKS.filter((t) => !q || t[0].includes(q) || t[1].toLowerCase().includes(q))
+  $('slash').innerHTML = f.map((t, i) => `<div class="o" data-i="${TASKS.indexOf(t)}"><i>/</i>${t[1]}<small>${t[0]}</small></div>`).join('') || '<div class="note">Không có lệnh</div>'
+  return f.length
+}
+function useTask(i) { const t = TASKS[i]; const m = $('msg'); m.value = m.value.replace(/^\/\S*\s*$/, ''); insert(t[2], ''); closePops() }
+$('bSlash').onclick = (e) => { e.stopPropagation(); $('plus').classList.add('hidden'); drawSlash(''); $('slash').classList.toggle('hidden') }
+$('slash').onclick = (e) => { const o = e.target.closest('.o'); if (o) useTask(+o.dataset.i) }
+$('msg').addEventListener('input', () => {
+  const v = $('msg').value
+  if (/^\/\S*$/.test(v)) { drawSlash(v.toLowerCase()); $('slash').classList.remove('hidden') } else $('slash').classList.add('hidden')
+  if (/(^|\s)@$/.test(v)) panel('files', true)
+})
+
+// ── micro: nói để nhập ──
+let rec = null
+$('mic').onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition
+  if (!SR) return alert('Trình duyệt này chưa hỗ trợ nhập bằng giọng nói.')
+  if (rec) { rec.stop(); return }
+  rec = new SR(); rec.lang = 'vi-VN'; rec.interimResults = false; rec.continuous = true
+  rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) insert(e.results[i][0].transcript.trim(), ' ') }
+  rec.onend = () => { rec = null; $('mic').classList.remove('rec') }
+  rec.onerror = (e) => { if (e.error === 'not-allowed') alert('Chưa cho phép dùng micro.') }
+  rec.start(); $('mic').classList.add('rec')
+}
+
+// ── thanh bên trái ──
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) }
+let filesTimer = 0
+async function loadFiles(q, el) {
+  const r = await fetch('/api/files?q=' + encodeURIComponent(q || ''), { headers: H() })
+  if (r.status === 401) return logout()
+  const d = await r.json()
+  el.innerHTML = (d.files || []).map((f) => `<div class="it" data-f="${esc(f)}">📄 ${esc(f.split(/[\\/]/).pop())}<small>${esc(f)}</small></div>`).join('') || '<div class="note">Không thấy file nào.</div>'
+}
+function panel(p, open) {
+  if (p === 'chat') { $('side').classList.toggle('hidden'); return }
+  if (p === 'web' && !open) { }
+  ls.set('sc_panel', p)
+  for (const b of $('act').querySelectorAll('button')) b.classList.toggle('on', b.dataset.p === p)
+  $('side').classList.remove('hidden')
+  const body = $('sidebody'), T = $('sidet')
+  if (p === 'files' || p === 'search') {
+    T.textContent = p === 'files' ? 'File của tool' : 'Tìm file'
+    body.innerHTML = `<input id="fq" placeholder="Gõ tên file…"><div class="note">Bấm file để thêm vào câu lệnh (AI sẽ đọc file đó). Nội dung code không hiển thị.</div><div id="fl"></div>`
+    const fq = $('fq'), fl = $('fl')
+    fq.oninput = () => { clearTimeout(filesTimer); filesTimer = setTimeout(() => loadFiles(fq.value, fl), 250) }
+    fl.onclick = (e) => { const it = e.target.closest('.it'); if (it) { const m = $('msg'); m.value = m.value.replace(/@$/, ''); insert('@' + it.dataset.f, ' ') } }
+    loadFiles('', fl); fq.focus()
+  } else if (p === 'hist') {
+    T.textContent = 'Lịch sử (7 ngày)'
+    body.innerHTML = '<div class="note">Đang tải…</div>'
+    fetch('/api/history', { headers: H() }).then((r) => (r.status === 401 ? logout() : r.json())).then((d) => {
+      if (!d) return
+      body.innerHTML = (d.items || []).map((x) => `<div class="it" data-w="${esc(x.kind === 'lệnh' ? x.what : '')}">${x.kind === 'sửa' ? '✎' : x.kind === 'cảnh báo' ? '⚠️' : '💬'} ${esc(x.what)}<small>${new Date(x.t).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${esc(x.staff || '')} · ${x.kind}</small></div>`).join('') || '<div class="note">Chưa có gì.</div>'
+      body.onclick = (e) => { const it = e.target.closest('.it'); if (it && it.dataset.w) insert(it.dataset.w) }
+    })
+  } else if (p === 'tasks') {
+    T.textContent = 'Lệnh nhanh'
+    body.innerHTML = TASKS.map((t, i) => `<div class="it" data-i="${i}">⚡ ${t[1]}<small>${t[0]}</small></div>`).join('')
+    body.onclick = (e) => { const it = e.target.closest('.it'); if (it) useTask(+it.dataset.i) }
+  } else if (p === 'web') {
+    T.textContent = 'Trình duyệt'
+    body.innerHTML = '<div class="note">Mở bằng trình duyệt của tài khoản bạn (tự đăng nhập Facebook/Google bằng tài khoản được giao).</div>' + Object.keys(SITES).map((k) => `<div class="it" data-u="${SITES[k]}">🌐 ${k}</div>`).join('') + '<div class="lbl">Mở link</div><input id="wu" placeholder="Dán link rồi Enter">'
+    body.onclick = (e) => { const it = e.target.closest('.it'); if (it) openUrl(it.dataset.u) }
+    $('wu').onkeydown = (e) => { if (e.key === 'Enter' && /^https?:\/\//.test($('wu').value.trim())) { openUrl($('wu').value.trim()); $('wu').value = '' } }
+  } else if (p === 'set') {
+    T.textContent = 'Cài đặt AI'
+    body.innerHTML = `<div class="lbl">Chế độ</div><div class="note">✎ Tự sửa: AI sửa luôn. 👁 Chỉ xem: AI chỉ kiểm tra và nêu kế hoạch, không sửa file.</div>
+      <div class="lbl">Model</div><div class="note">Opus mạnh nhất nhưng tốn lượt dùng nhất; Sonnet nhanh, đủ cho hầu hết việc; Haiku tiết kiệm cho câu hỏi đơn giản.</div>
+      <div class="lbl">Mức suy nghĩ</div><div class="note">Cao = kỹ hơn nhưng chậm hơn.</div>
+      <div class="lbl">Tìm trên web</div><div class="note">Bật ở nút ＋ → "Cho AI tìm trên web". AI chỉ tìm kiếm và đọc trang tài liệu công khai (Google, Facebook Developers, Microsoft, GitHub…).</div>
+      <div class="lbl">Bảo mật</div><div class="note">Code của tool, token, mật khẩu luôn được khoá. Mọi lệnh được ghi nhật ký.</div>`
+  } else if (p === 'me') {
+    T.textContent = 'Tài khoản'
+    body.innerHTML = `<div class="note">${esc(roomName)}</div><div class="it" id="pNew">＋ Chat mới</div><div class="it" id="pOut">⏻ Đăng xuất</div>`
+    $('pNew').onclick = newChat; $('pOut').onclick = logout
+  }
+}
+$('act').onclick = (e) => { const b = e.target.closest('button'); if (b) panel(b.dataset.p) }
+$('mFind').onclick = () => panel('search')
+$('mHist').onclick = () => panel('hist')
+$('tSide').onclick = () => $('side').classList.toggle('hidden')
+$('qsi').onkeydown = async (e) => {
+  if (e.key !== 'Enter' || !token) return
+  panel('search'); $('fq').value = $('qsi').value; loadFiles($('qsi').value, $('fl')); $('qsi').value = ''
+}
+
+// ── gửi / dừng ──
+let ctrl = null
 async function send() {
+  if (busy) { await fetch('/api/stop', { method: 'POST', headers: H() }); return }
   const text = $('msg').value.trim()
-  const images = pics
-  if ((!text && !images.length) || $('send').disabled) return
-  $('msg').value = ''; pics = []; drawPics()
-  // gõ thẳng link (hoặc "mở <link>") → mở luôn trong trình duyệt, không cần hỏi AI
-  const direct = images.length ? null : text.match(/^(?:mở|mo|open)?\s*(https?:\/\/\S+)$/i)
-  if (direct) { add('t', 'Mở trong trình duyệt: ' + direct[1]); openUrl(direct[1]); return }
-  const site = { 'facebook': 'https://www.facebook.com/', 'fb': 'https://www.facebook.com/', 'drive': 'https://drive.google.com/', 'google drive': 'https://drive.google.com/', 'sheet': 'https://docs.google.com/spreadsheets/', 'google sheet': 'https://docs.google.com/spreadsheets/', 'zalo': 'https://chat.zalo.me/', 'gmail': 'https://mail.google.com/', 'google': 'https://www.google.com/', 'trình duyệt': 'https://www.google.com/', 'youtube': 'https://www.youtube.com/', 'meet': 'https://meet.google.com/' }
-  const m2 = text.toLowerCase().match(/^(?:mở|mo|vào|vao|open)\s+(.+?)\s*$/)
-  if (!images.length && m2 && site[m2[1]]) { add('t', 'Mở ' + m2[1] + ' trong trình duyệt'); openUrl(site[m2[1]]); return }
-  add('time', new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))
-  const ub = add('u', text || '(ảnh chụp màn hình)')
-  for (const src of images) { const im = new Image(); im.src = src; ub.appendChild(im) }
-  $('send').disabled = true
+  const att = files
+  if (!text && !att.length) return
+  closePops()
+  if (!att.length) {
+    const direct = text.match(/^(?:mở|mo|open)?\s*(https?:\/\/\S+)$/i)
+    if (direct) { $('msg').value = ''; add('t', 'Mở trong trình duyệt: ' + direct[1]); openUrl(direct[1]); return }
+    const m2 = text.toLowerCase().match(/^(?:mở|mo|vào|vao|open)\s+(.+?)\s*$/)
+    const key = m2 && Object.keys(SITES).find((k) => k.toLowerCase() === m2[1] || k.toLowerCase().replace('google ', '') === m2[1] || (m2[1] === 'fb' && k === 'Facebook') || (m2[1] === 'trình duyệt' && k === 'Google'))
+    if (key) { $('msg').value = ''; add('t', 'Mở ' + key + ' trong trình duyệt'); openUrl(SITES[key]); return }
+  }
+  $('msg').value = ''; files = []; drawChips()
+  add('time', new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ($('mode').value === 'plan' ? ' · 👁 chỉ xem' : '') + (webOn ? ' · 🌐 web' : ''))
+  const ub = add('u', text || '(file đính kèm)')
+  for (const f of att) { if (f.img) { const im = new Image(); im.src = f.data; ub.appendChild(im) } else ub.appendChild(document.createTextNode('\n📄 ' + f.name)) }
+  busy = true; $('send').textContent = '■'; $('send').classList.add('stop'); $('send').title = 'Dừng'
   const wait = add('t', 'Đang xử lý…')
   try {
-    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': token }, body: JSON.stringify({ text, images }) })
-    if (r.status === 401) { add('w', 'Hết phiên, đăng nhập lại.'); $('out').click(); return }
+    const r = await fetch('/api/chat', { method: 'POST', headers: H({ 'content-type': 'application/json' }), body: JSON.stringify({ text, files: att.map((f) => ({ name: f.name, data: f.data })), mode: $('mode').value, model: $('model').value, effort: $('effort').value, web: webOn }) })
+    if (r.status === 401) { add('w', 'Hết phiên, đăng nhập lại.'); logout(); return }
     if (!r.ok) { add('w', (await r.json()).error || 'Lỗi'); return }
     const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
     for (;;) {
@@ -165,12 +373,16 @@ async function send() {
       }
     }
   } catch (e) { add('w', 'Mất kết nối: ' + e.message) }
-  finally { wait.remove(); $('send').disabled = false; $('msg').focus() }
+  finally { wait.remove(); busy = false; $('send').textContent = '↑'; $('send').classList.remove('stop'); $('send').title = 'Gửi (Enter)'; $('msg').focus() }
 }
 $('send').onclick = send
-$('web').onclick = () => openUrl('https://www.google.com/')
-$('msg').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } })
-// Được copy link, số điện thoại, nội dung bài… — code đã bị server ẩn trước khi tới đây.
+$('msg').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    if (!$('slash').classList.contains('hidden')) { const o = $('slash').querySelector('.o'); if (o) { e.preventDefault(); useTask(+o.dataset.i); return } }
+    e.preventDefault(); if (!busy) send()
+  }
+  if (e.key === 'Escape') closePops()
+})
 </script>
 </body>
 </html>

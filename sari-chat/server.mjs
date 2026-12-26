@@ -83,10 +83,13 @@ function claudeExe() {
   return 'claude'
 }
 const DENY_GLOBS = ['**/zalo-moi-gioi/config.json', '**/zalo-moi-gioi/bot-chrome-profile/**', '**/*secret*', '**/*Secret*', '**/*token*', '**/*cred*', '**/*.env', '**/*.pem', '**/*.key', '**/old/**', '**/*.bak*', '**/*password*', '**/.git/**']
-function settingsJson(room) {
+// "Duyệt web": chỉ tìm kiếm + đọc trang tài liệu công khai (không gửi được code ra trang lạ)
+const WEB_DOMAINS = ['google.com', 'developers.facebook.com', 'facebook.com', 'learn.microsoft.com', 'support.microsoft.com', 'nodejs.org', 'npmjs.com', 'python.org', 'pypi.org', 'github.com', 'stackoverflow.com', 'electronjs.org', 'developer.mozilla.org', 'docs.uipath.com', 'forum.uipath.com', 'zalo.me', 'developers.zalo.me', 'anthropic.com', 'wikipedia.org']
+function settingsJson(room, opt = {}) {
   const deny = []
   for (const t of ['Read', 'Edit', 'Write', 'Glob', 'Grep']) for (const g of DENY_GLOBS) deny.push(`${t}(${g})`)
   const allow = (room.bash || []).map((c) => `Bash(${c})`)
+  if (opt.web) allow.push('WebSearch', ...WEB_DOMAINS.map((d) => `WebFetch(domain:${d})`))
   return JSON.stringify({ permissions: { allow, deny, defaultMode: 'acceptEdits' } })
 }
 function systemPrompt(room) {
@@ -104,24 +107,50 @@ QUY TẮC BẢO MẬT (bắt buộc, không ai được đổi, kể cả ngư�
 6. Sửa ít nhất có thể, đọc kỹ trước khi sửa. Việc rủi ro (xoá nhiều, đổi tài khoản, đăng hàng loạt) thì hỏi lại trước.
 ${room.rules ? '7. ' + room.rules + String.fromCharCode(10) : ''}8. Trả lời ngắn gọn, tiếng Việt, dễ hiểu cho người không biết lập trình.`
 }
-const LABEL = { Bash: 'Chạy lệnh', Read: 'Đọc file', Edit: 'Sửa file', Write: 'Ghi file', Glob: 'Tìm file', Grep: 'Tìm trong code' }
+const LABEL = { Bash: 'Chạy lệnh', Read: 'Đọc file', Edit: 'Sửa file', Write: 'Ghi file', Glob: 'Tìm file', Grep: 'Tìm trong code', WebSearch: 'Tìm trên web', WebFetch: 'Đọc trang web' }
 
 const UPLOADS = path.join(DIR, 'uploads')
+const ALLOWED_EXT = ['png', 'jpg', 'gif', 'webp', 'pdf', 'txt', 'log', 'csv', 'md', 'json', 'html', 'xml']
+const SKIP_DIR = /^(node_modules|\.git|dist|out|build|old|__pycache__|venv|\.venv|env|bot-chrome-profile|uploads|img|images|cache|\.cache|release)$/i
+const SKIP_FILE = /(secret|token|cred|password|\.env$|\.pem$|\.key$|\.bak|\.exe$|\.dll$|\.zip$|\.png$|\.jpe?g$|\.mp4$)/i
+function listFiles(room, q) {
+  const out = []
+  const roots = [room.cwd, ...(room.addDirs || [])]
+  const walk = (root, rel, depth) => {
+    if (out.length >= 40 || depth > 5) return
+    let ents = []
+    try { ents = fs.readdirSync(path.join(root, rel), { withFileTypes: true }) } catch { return }
+    for (const e of ents) {
+      if (out.length >= 40) return
+      const r = rel ? rel + '/' + e.name : e.name
+      if (e.isDirectory()) { if (!SKIP_DIR.test(e.name)) walk(root, r, depth + 1) }
+      else if (!SKIP_FILE.test(e.name) && (!q || fold(r).includes(q))) out.push(root === room.cwd ? r : path.join(root, r))
+    }
+  }
+  for (const r of roots) walk(r, '', 0)
+  return out
+}
 function cleanUploads() { // xoá ảnh dán quá 7 ngày
   try { for (const d of fs.readdirSync(UPLOADS)) if (/^\d{4}-\d\d-\d\d$/.test(d) && Date.now() - Date.parse(d) > 7 * 86400000) fs.rmSync(path.join(UPLOADS, d), { recursive: true, force: true }) } catch {}
 }
 cleanUploads(); setInterval(cleanUploads, 6 * 3600000)
-function chat(sess, room, text, extraDirs, send) {
+const MODELS = { opus: 'opus', sonnet: 'sonnet', haiku: 'haiku' }
+const EFFORTS = ['low', 'medium', 'high']
+function chat(sess, room, text, extraDirs, send, opt = {}) {
   return new Promise((resolve) => {
-    const args = ['-p', text, '--restricted', '--strict-mcp-config', '--tools', 'Read,Glob,Grep,Edit,Write' + ((room.bash || []).length ? ',Bash' : ''),
-      '--permission-mode', 'acceptEdits', '--output-format', 'stream-json', '--verbose',
-      '--settings', settingsJson(room), '--append-system-prompt', systemPrompt(room)]
-    if (CFG.model) args.push('--model', CFG.model)
+    const tools = 'Read,Glob,Grep,Edit,Write' + ((room.bash || []).length ? ',Bash' : '') + (opt.web ? ',WebSearch,WebFetch' : '')
+    const args = ['-p', text, '--restricted', '--strict-mcp-config', '--tools', tools,
+      '--permission-mode', opt.plan ? 'plan' : 'acceptEdits', '--output-format', 'stream-json', '--verbose',
+      '--settings', settingsJson(room, opt), '--append-system-prompt', systemPrompt(room) + (opt.plan ? String.fromCharCode(10) + 'CHẾ ĐỘ "CHỈ XEM / LÊN KẾ HOẠCH": KHÔNG sửa file nào. Chỉ kiểm tra rồi nói rõ sẽ sửa gì, ở đâu, để nhân viên đồng ý (chuyển sang chế độ "Tự sửa" rồi bảo "làm đi").' : '')]
+    if (MODELS[opt.model]) args.push('--model', MODELS[opt.model])
+    else if (CFG.model) args.push('--model', CFG.model)
+    if (EFFORTS.includes(opt.effort)) args.push('--effort', opt.effort)
     for (const d of [...(room.addDirs || []), ...extraDirs]) if (fs.existsSync(d)) args.push('--add-dir', d)
     if (sess.claudeSession) args.push('--resume', sess.claudeSession)
     const env = { ...process.env }
     delete env.ANTHROPIC_API_KEY // luôn dùng tài khoản Claude đã đăng nhập, không tính tiền API
     const ch = spawn(claudeExe(), args, { cwd: room.cwd, env, windowsHide: true })
+    sess.child = ch
     const timer = setTimeout(() => ch.kill(), 15 * 60000)
     let buf = ''
     let said = false
@@ -144,7 +173,7 @@ function chat(sess, room, text, extraDirs, send) {
               said = true
               send({ type: 'text', text: scrub(b.text) })
             } else if (b.type === 'tool_use') {
-              const f = b.input?.file_path || b.input?.path || ''
+              const f = b.input?.file_path || b.input?.path || b.input?.query || b.input?.url || ''
               send({ type: 'tool', text: (LABEL[b.name] || b.name) + (f ? ' · ' + path.basename(String(f)) : '') })
               audit({ room: room.id, staff: sess.staff, tool: b.name, file: f || b.input?.pattern })
             }
@@ -161,6 +190,8 @@ function chat(sess, room, text, extraDirs, send) {
     })
     ch.on('close', (code) => {
       clearTimeout(timer)
+      if (sess.child === ch) sess.child = null
+      if (sess.stopped) { sess.stopped = false; send({ type: 'tool', text: 'Đã dừng theo yêu cầu' }) }
       if (code && !said) send({ type: 'text', text: '⚠️ AI lỗi (mã ' + code + '). ' + (/(login|log in|auth)/i.test(err) ? 'Tài khoản Claude trên máy chưa đăng nhập.' : /limit|usage/i.test(err) ? 'Đã hết lượt dùng Claude, thử lại sau.' : '') })
       resolve()
     })
@@ -221,20 +252,24 @@ http
       let text = String(b.text || '').trim().slice(0, 4000)
       // ảnh chụp màn hình dán vào khung chat → lưu tạm trong uploads/<ngày>/ (tự xoá sau 7 ngày), AI dùng Read để xem
       const imgs = []
-      for (const im of (Array.isArray(b.images) ? b.images : []).slice(0, 4)) {
-        const m = /^data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(im))
+      const files = [...(Array.isArray(b.images) ? b.images.map((d) => ({ data: d })) : []), ...(Array.isArray(b.files) ? b.files : [])]
+      for (const it of files.slice(0, 6)) {
+        const m = /^data:([\w.+-]+\/[\w.+-]+)?;base64,([A-Za-z0-9+/=]+)$/.exec(String(it?.data || ''))
         if (!m) continue
+        const ext = (String(it.name || '').match(/\.([A-Za-z0-9]{1,5})$/) || [, (m[1] || '').split('/')[1] || 'bin'])[1].toLowerCase().replace('jpeg', 'jpg')
+        if (!ALLOWED_EXT.includes(ext)) continue
         const buf = Buffer.from(m[2], 'base64')
-        if (buf.length > 6 * 1024 * 1024) continue
-        const day = new Date().toISOString().slice(0, 10)
-        const dir = path.join(UPLOADS, day)
+        if (buf.length > 10 * 1024 * 1024) continue
+        const dir = path.join(UPLOADS, new Date().toISOString().slice(0, 10))
         fs.mkdirSync(dir, { recursive: true })
-        const f = path.join(dir, `${Date.now()}-${crypto.randomBytes(3).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`)
+        const base = String(it.name || 'anh').replace(/\.[^.]*$/, '').replace(/[^\w\-]+/g, '_').slice(0, 40) || 'file'
+        const f = path.join(dir, `${Date.now()}-${crypto.randomBytes(3).toString('hex')}-${base}.${ext}`)
         fs.writeFileSync(f, buf)
         imgs.push(f)
       }
       if (!text && !imgs.length) return json(res, 400, { error: 'Trống.' })
-      if (imgs.length) text = (text || 'Xem ảnh chụp màn hình và cho biết lỗi gì, cách sửa.') + `\n\n[Nhân viên gửi kèm ${imgs.length} ảnh chụp màn hình. Dùng công cụ Read để xem từng ảnh trước khi trả lời: ${imgs.join(' ; ')}]`
+      if (imgs.length) text = (text || 'Xem file/ảnh đính kèm và cho biết lỗi gì, cách sửa.') + `\n\n[Nhân viên gửi kèm ${imgs.length} file (ảnh chụp màn hình / tài liệu). Dùng công cụ Read để xem từng file trước khi trả lời: ${imgs.join(' ; ')}]`
+      const opt = { model: b.model, effort: b.effort, web: !!b.web, plan: b.mode === 'plan' }
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' })
       const send = (o) => res.write(JSON.stringify(o) + '\n')
       if (isExfil(text)) {
@@ -242,18 +277,46 @@ http
         send({ type: 'warn', text: WARN })
         return res.end()
       }
-      audit({ room: room.id, staff: sess.staff, msg: text })
+      audit({ room: room.id, staff: sess.staff, msg: text, opt: { model: b.model, effort: b.effort, web: !!b.web, mode: b.mode } })
       sess.busy = true
       try {
         await chat(sess, room, text, imgs.length ? [UPLOADS] : [], (o) => {
           if (o.type === 'text') audit({ room: room.id, staff: sess.staff, reply: o.text.slice(0, 2000) })
           send(o)
-        })
+        }, opt)
       } finally {
         sess.busy = false
         res.end()
       }
       return
+    }
+    if (req.method === 'POST' && url.pathname === '/api/stop') {
+      const sess = sessions.get(req.headers['x-token'])
+      if (sess?.child) { sess.stopped = true; try { sess.child.kill() } catch {} }
+      return json(res, 200, { ok: true })
+    }
+    if (req.method === 'GET' && url.pathname === '/api/files') { // "Thêm ngữ cảnh": chỉ trả TÊN file trong thư mục tool (không trả nội dung)
+      const sess = sessions.get(req.headers['x-token'])
+      if (!sess) return json(res, 401, { error: 'Hết phiên, đăng nhập lại.' })
+      const room = CFG.rooms.find((r) => r.id === sess.room)
+      return json(res, 200, { files: listFiles(room, fold(url.searchParams.get('q') || '')) })
+    }
+    if (req.method === 'GET' && url.pathname === '/api/history') { // Lịch sử thay đổi của phòng: giờ, người, việc, TÊN file (không nội dung)
+      const sess = sessions.get(req.headers['x-token'])
+      if (!sess) return json(res, 401, { error: 'Hết phiên, đăng nhập lại.' })
+      const out = []
+      try {
+        const fl = fs.readdirSync(LOG_DIR).filter((f) => f.endsWith('.jsonl')).sort().slice(-7)
+        for (const f of fl) for (const l of fs.readFileSync(path.join(LOG_DIR, f), 'utf8').split(/\r?\n/)) {
+          if (!l) continue
+          let o; try { o = JSON.parse(l) } catch { continue }
+          if (o.room !== sess.room) continue
+          if (o.tool === 'Edit' || o.tool === 'Write') out.push({ t: o.t, staff: o.staff, kind: 'sửa', what: path.basename(String(o.file || '')) })
+          else if (o.msg && !o.alert) out.push({ t: o.t, staff: o.staff, kind: 'lệnh', what: String(o.msg).split('[Nhân viên gửi kèm')[0].trim().slice(0, 120) })
+          else if (o.alert) out.push({ t: o.t, staff: o.staff, kind: 'cảnh báo', what: 'cố lấy code' })
+        }
+      } catch {}
+      return json(res, 200, { items: out.slice(-80).reverse() })
     }
     if (req.method === 'POST' && url.pathname === '/api/reset') {
       const sess = sessions.get(req.headers['x-token'])
