@@ -557,6 +557,13 @@ const server = http.createServer((req, res) => {
     let t = ""; try { t = fs.readFileSync(path.join(require("os").homedir(), "SariChat", "PIN-nhan-vien.txt"), "utf8"); } catch (e) { t = "(chưa có Sari Chat)"; }
     res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }); return res.end(t);
   }
+  if (url === "/accounts") { // CHỈ PC 1: tài khoản Windows của máy (tên, có mật khẩu chưa, có quyền admin không) — không đọc mật khẩu
+    const ip = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+    if (ip !== "100.91.151.104") { res.writeHead(403); return res.end("chi PC 1"); }
+    ps("$a=@(Get-LocalGroupMember -SID S-1-5-32-544 | % { ($_.Name -split '\\\\')[-1] }); Get-LocalUser | ? Enabled | % { $_.Name + ' | mat khau: ' + $(if ($_.PasswordLastSet) { 'CO (' + $_.PasswordLastSet.ToString('dd/MM HH:mm') + ')' } else { 'CHUA CO' }) + ' | ' + $(if ($a -contains $_.Name) { 'ADMIN' } else { 'thuong' }) + ' | ' + $_.PrincipalSource }")
+      .then(o => { res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }); res.end(o.trim() || "(không đọc được)"); });
+    return;
+  }
   if (url === "/enforcelog") { // 40 dòng cuối nhật ký enforce/cài đặt/tự cập nhật (chỉ mạng Tailscale/nội bộ)
     let t = ""; try { t = fs.readFileSync(ENF_LOG, "utf8").split(/\r?\n/).filter(Boolean).slice(-40).join("\n"); } catch (e) {}
     res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
