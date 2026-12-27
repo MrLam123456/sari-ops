@@ -107,7 +107,7 @@ async function scanPeers(cfg) {
 }
 
 async function scanProcs() {
-  const out = await ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine } | Select-Object ProcessId,Name,CommandLine,ExecutablePath,@{n='Start';e={ if($_.CreationDate){ $_.CreationDate.ToString('o') } }} | ConvertTo-Json -Compress");
+  const out = await ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -or $_.Name -match '^Simple' } | Select-Object ProcessId,Name,@{n='CommandLine';e={ if($_.CommandLine){ $_.CommandLine } else { $_.Name + ' (quyen admin)' } }},ExecutablePath,@{n='Start';e={ if($_.CreationDate){ $_.CreationDate.ToString('o') } }} | ConvertTo-Json -Compress");
   try { const a = asArr(JSON.parse(out)); if (a.length) procs = a; } catch (e) { /* giữ lần quét trước */ }
 }
 async function scanTasks(cfg) {
