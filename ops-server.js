@@ -98,7 +98,8 @@ async function scanPeers(cfg) {
     } catch (e) {}
   }
   for (const t of targets) {
-    const d = t.online === false ? null : await getJson(t.url + "/status?local=1", 5000);
+    // Tailscale đôi khi báo offline dù kết nối thẳng vẫn chạy (PC 3, 27/12) -> vẫn thử, chờ ngắn hơn
+    const d = await getJson(t.url + "/status?local=1", t.online === false ? 3000 : 5000);
     const prev = peerData[t.key];
     if (d && Array.isArray(d.tools)) peerData[t.key] = { ok: true, name: aliasOf(cfg, d) || d.host || t.name, url: t.url, tools: d.tools, hw: d.hw || null, load: d.load || null, known: true };
     else if (prev && prev.known) peerData[t.key] = { ...prev, ok: false };   // từng kết nối, giờ mất
