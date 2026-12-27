@@ -154,6 +154,18 @@ function chat(sess, room, text, extraDirs, send, opt = {}) {
     const timer = setTimeout(() => ch.kill(), 15 * 60000)
     let buf = ''
     let said = false
+    let limited = false
+    // Hết lượt dùng Claude (giới hạn 5 giờ / tuần của tài khoản): luôn báo rõ bằng tiếng Việt, kể cả khi AI đã trả lời dở
+    const LIMIT_RE = /usage limit|hit your limit|limit reached|rate.?limit|out of (extra )?usage|weekly limit|session limit|credit balance/i
+    const limitMsg = (s) => {
+      const t = String(s || '')
+      const ep = t.match(/\|(\d{10})\b/)
+      const at = ep ? new Date(+ep[1] * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+        : (t.match(/resets?\s+(?:at\s+)?([^.\n(]+)/i) || [])[1]
+      return '⛔ ĐÃ HẾT LƯỢT DÙNG CLAUDE của tài khoản trên máy này' + (at ? ' — mở lại lúc ' + String(at).trim() : '') +
+        '. Việc đang làm có thể chưa xong; chờ đến giờ đó rồi gửi lại "làm tiếp". Báo quản lý nếu cần gấp.'
+    }
+    const sayLimit = (s) => { if (!limited) { limited = true; said = true; send({ type: 'text', text: limitMsg(s) }) } }
     ch.stdout.on('data', (d) => {
       buf += d
       let i
@@ -170,6 +182,7 @@ function chat(sess, room, text, extraDirs, send, opt = {}) {
         if (o.type === 'assistant') {
           for (const b of o.message?.content || []) {
             if (b.type === 'text' && b.text.trim()) {
+              if (b.text.length < 300 && LIMIT_RE.test(b.text)) { sayLimit(b.text); continue }
               said = true
               send({ type: 'text', text: scrub(b.text) })
             } else if (b.type === 'tool_use') {
@@ -178,6 +191,8 @@ function chat(sess, room, text, extraDirs, send, opt = {}) {
               audit({ room: room.id, staff: sess.staff, tool: b.name, file: f || b.input?.pattern })
             }
           }
+        } else if (o.type === 'result' && o.is_error && LIMIT_RE.test(String(o.result || '') + JSON.stringify(o.errors || ''))) {
+          sayLimit(String(o.result || '') + JSON.stringify(o.errors || ''))
         } else if (o.type === 'result' && o.is_error && !said) {
           send({ type: 'text', text: '⚠️ ' + scrub(String(o.result || 'Lỗi AI')).slice(0, 300) })
         }
@@ -192,6 +207,7 @@ function chat(sess, room, text, extraDirs, send, opt = {}) {
       clearTimeout(timer)
       if (sess.child === ch) sess.child = null
       if (sess.stopped) { sess.stopped = false; send({ type: 'tool', text: 'Đã dừng theo yêu cầu' }) }
+      if (LIMIT_RE.test(err)) sayLimit(err)
       if (code && !said) send({ type: 'text', text: '⚠️ AI lỗi (mã ' + code + '). ' + (/(login|log in|auth)/i.test(err) ? 'Tài khoản Claude trên máy chưa đăng nhập.' : /limit|usage/i.test(err) ? 'Đã hết lượt dùng Claude, thử lại sau.' : '') })
       resolve()
     })
