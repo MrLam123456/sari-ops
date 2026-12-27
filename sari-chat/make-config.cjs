@@ -18,6 +18,9 @@ const ALL = [
   { id: 'mkt', name: 'MKT · Đăng bài fanpage', dirs: [J(H, 'SariOps', 'fb')],
     about: 'fb-poster: đăng bài tự động lên các fanpage (n = Học online, e = Nhà trọ, vib/bidv/vcb/vtb = 4 trang "Tư vấn <Ngân hàng> Hà Nội", hotline 0829536666). config.json: bật/tắt và gán trang; queue.json: hàng chờ; gen/: script tạo nội dung và ảnh (bankposts.py); img/: ảnh bài đăng.',
     rules: 'Không giả mạo ngân hàng: giữ câu miễn trừ trách nhiệm, không dùng logo ngân hàng, không chép bài/ảnh của trang khác.' },
+  { id: 'phong3d', name: 'Phòng 3D · Marketing + Vận hành', dirs: [J(H, 'SariMarketing3D')], bash: ['node sao-luu.cjs', 'node hoan-tac.cjs', 'node hoan-tac.cjs:*'],
+    about: 'Trang mô phỏng 3D (Three.js) "Phòng Marketing Sari" + "Phòng Vận hành", xem ở http://localhost:8787 (phòng Vận hành: http://localhost:8787/#van-hanh). File DUY NHẤT đang chạy: "Phong Marketing Sari.html" (rất dài ~1350 dòng: dùng Grep tìm đúng chỗ rồi Read từng đoạn, không đọc cả file; index.src.html là bản cũ, không cần sửa). Phòng Marketing: các bàn làm việc (bàn 01–10), màn hình tường cho các fanpage, 4 màn hình page ngân hàng. Phòng Vận hành: mỗi tool là 1 nhân viên/bàn, trạng thái máy PC 1/PC 2/PC 3/Laptop lấy từ /status của máy chủ Vận hành (danh sách tool do quản lý cấu hình, không sửa ở đây). BẮT BUỘC: trước khi sửa chạy node sao-luu.cjs; sửa xong báo nhân viên mở http://localhost:8787 và bấm Ctrl+F5 để xem. Nếu nhân viên muốn quay lại bản trước: node hoan-tac.cjs. Không bịa số liệu/cam kết (số phòng, số giáo viên, giá) ngoài những gì đã có trên trang.',
+    rules: 'Giữ nguyên phần kết nối dữ liệu (/status, /fb/...) và các nút đăng bài; chỉ thêm/sửa phần hình 3D, chữ, bố cục khi nhân viên yêu cầu.' },
   { id: 'tool9', name: 'Tool 9 · Lớp học 1-1 Zalo + Meet', dirs: [J(H, '9-ZaloMeetTG')], addDirs: [J(RA, 'zalo-moi-gioi')], bash: ['npm run build', 'npm test'],
     about: 'App Electron: cầu nối nhóm Zalo giáo viên ↔ học sinh, gửi link Meet trước buổi học, bot ghi âm Meet, xin tài liệu trong nhóm tài liệu. Mã nguồn src/main. Nhật ký ở thư mục zalo-moi-gioi: zalo.log, tai-lieu.log, cau-noi.log. Sau khi sửa: npm run build rồi npm test; việc khởi động lại app thì báo nhân viên Vận hành.' },
   { id: 'tool1p', name: 'Tool 1+ · Đẩy phòng Sari lên web', dirs: [J(H, 'RequestDataToWeb')],
@@ -56,6 +59,10 @@ for (const r of ALL) {
     rest.bash = [...(rest.bash || []), ...GITBASH]
   }
   const old = oldCfg.rooms.find((x) => x.id === rest.id)
+  // Phòng cũ mà file PIN không còn ghi PIN (vd file bị xoá trắng) -> GIỮ PIN cũ (pinHash), không tự đổi
+  if (!fresh && old && old.pinHash && !oldPins[old.name]) {
+    rooms.push({ ...rest, cwd, pinHash: old.pinHash }); lines.push(`${rest.name}: (giữ PIN cũ)`); continue
+  }
   let p = !fresh && old && oldPins[old.name] ? oldPins[old.name] : String(crypto.randomInt(100000, 999999))
   rooms.push({ ...rest, cwd, pinHash: sha(p) })
   lines.push(`${rest.name}: ${p}`)
