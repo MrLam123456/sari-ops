@@ -9,7 +9,7 @@ const RA = process.env.APPDATA || path.join(H, 'AppData', 'Roaming')
 const PF = process.env.ProgramFiles || 'C:\\Program Files'
 const J = (...a) => path.join(...a)
 const NAMES = { 'DESKTOP-D4SAD92': 'PC 1 - 892', 'ADMIN-PC': 'PC 2 - 750', 'DESKTOP-ESH4R6B': 'PC 3 - 176', 'DESKTOP-U7GL1F6': 'Laptop - 078' }
-const pcName = process.argv[2] || NAMES[os.hostname().toUpperCase()] || os.hostname()
+const pcName = process.argv.slice(2).find((a) => !a.startsWith('--')) || NAMES[os.hostname().toUpperCase()] || os.hostname()
 const SRC = 'Có mã nguồn: đọc README/CLAUDE.md trong thư mục để hiểu cấu trúc trước khi sửa.'
 const BIN = 'Đây là bản ĐÃ CÀI (không có mã nguồn trên máy): chỉ xem được cấu hình và nhật ký để tìm lỗi, giải thích cho nhân viên; không sửa file chương trình (.exe/.dll/.asar). Muốn sửa code: báo quản lý dùng phòng (sửa code) của tool này trong Sari Chat trên PC 1.'
 
