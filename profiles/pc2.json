@@ -147,7 +147,7 @@
    ]
   },
   "ADMIN-PC": {
-   "note": "PC 2 - 750: tool 3 AI Agent. Don 1 lan (VS Code cu, cache, Temp, Thung rac) + moi ngay xoa anh tool 3 da tai len sari.vn cu hon 7 ngay + moi ngay xoa anh/video/file Zalo PC cu hon 7 ngay (ZaloData\\media, giu tin nhan); tai khoan nv tu don qua C:\\Sari Chat\\CAI DAT",
+   "note": "PC 2 - 750: tool 3 AI Agent. Don 1 lan (VS Code cu, cache, Temp, Thung rac) + moi ngay xoa anh tool 3 da tai len sari.vn cu hon 7 ngay + moi ngay xoa anh/video/file Zalo PC cu hon 7 ngay (ZaloData\\media) + tin nhan Zalo: xoa file cuoc tro chuyen khong co tin moi 7 ngay (Database\\...\\Core\\Message); tai khoan nv tu don qua C:\\Sari Chat\\CAI DAT",
    "cleanup": "20261215-pc2",
    "relocate": [
     {
@@ -164,6 +164,12 @@
      "path": "AppData\\Roaming\\ZaloData\\media",
      "days": 7,
      "allUsers": true
+    },
+    {
+     "path": "AppData\\Roaming\\ZaloData\\Database",
+     "days": 7,
+     "allUsers": true,
+     "match": "*\\Core\\Message\\*"
     }
    ],
    "sariChat": true,

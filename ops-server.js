@@ -229,17 +229,19 @@ async function enforceCleanup(tag, extra) {
 // Tỉa định kỳ (enforce.<máy>.prune = [{path, days}]): mỗi 24 giờ xóa các mục CON cũ hơn <days> ngày trong thư mục
 // (tương đối với thư mục người dùng). Dùng cho thư mục ảnh tạm của tool, vd ảnh tool 3 đã tải lên sari.vn.
 // allUsers:true = tỉa cùng đường dẫn trong MỌI tài khoản Windows (vd ảnh/video/file Zalo PC: AppData\Roaming\ZaloData\media
-// — KHÔNG đụng ZaloData\Database là tin nhắn); loại này chỉ xóa file, giữ nguyên thư mục để app không lỗi.
+// và tin nhắn Zalo); loại này chỉ xóa file, giữ nguyên thư mục để app không lỗi.
+// match = chỉ xóa file có đường dẫn khớp mẫu (-like), vd "*\Core\Message\*" = file tin nhắn từng cuộc trò chuyện của Zalo PC
+// (1 file/cuộc trò chuyện; không đụng file tài khoản/danh bạ/cài đặt để Zalo không bị đăng xuất).
 const PRUNE_PS = String.raw`
 $ErrorActionPreference='SilentlyContinue'; $b=(Get-PSDrive C).Free
-foreach($x in $prune){ $rel=$x[0]; $days=[int]$x[1]; $all=[bool]$x[2]; if(-not $rel -or $rel -match '\.\.|^[\\/]|:' -or $days -lt 3){ continue }
+foreach($x in $prune){ $rel=$x[0]; $days=[int]$x[1]; $all=[bool]$x[2]; $like=[string]$x[3]; if(-not $like){ $like='*' }; if(-not $rel -or $rel -match '\.\.|^[\\/]|:' -or $days -lt 3){ continue }
   if($all){ $bases=@(Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special -and $_.LocalPath -like 'C:\Users\*' } | ForEach-Object { ,@((Join-Path $_.LocalPath $rel), ((Split-Path $_.LocalPath -Leaf) + '\' + $rel)) }) } else { $bases=@(,@((Join-Path $env:USERPROFILE $rel), $rel)) }
   foreach($bb in $bases){ $base=$bb[0]; $lbl=$bb[1]
   if(-not (Test-Path -LiteralPath $base)){ "khong thay/khong vao duoc: $lbl"; continue }
   $old=(Get-Date).AddDays(-$days); $n=0; $sz=0
   # Theo TỪNG FILE (thư mục con như ảnh theo mã CĐT dùng mãi, ngày sửa thư mục luôn mới), rồi bỏ thư mục rỗng
   $root=(Get-Item -LiteralPath $base -Force).Target; if(-not $root){ $root=$base } elseif($root -is [array]){ $root=$root[0] }
-  Get-ChildItem -LiteralPath $root -Recurse -Force -File | Where-Object { $_.LastWriteTime -lt $old } | ForEach-Object { $l=$_.Length; try { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false -ErrorAction Stop; $n++; $sz+=$l } catch {} }
+  Get-ChildItem -LiteralPath $root -Recurse -Force -File | Where-Object { $_.LastWriteTime -lt $old -and $_.FullName -like $like } | ForEach-Object { $l=$_.Length; try { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false -ErrorAction Stop; $n++; $sz+=$l } catch {} }
   if(-not $all){ Get-ChildItem -LiteralPath $root -Recurse -Force -Directory | Sort-Object { $_.FullName.Length } -Descending | Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force | Select-Object -First 1) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false } }
   "{0} : xoa {1} file cu hon {2} ngay ({3:N2} GB)" -f $lbl,$n,$days,($sz/1073741824) } }
 $a=(Get-PSDrive C).Free; "giai phong {0:N2} GB, con trong {1:N2} GB" -f (($a-$b)/1073741824),($a/1073741824)`;
@@ -287,7 +289,7 @@ async function enforcePrune(list) {
   const mark = path.join(__dirname, "prune.last");
   try { if (Date.now() - fs.statSync(mark).mtimeMs < 24 * 3600000) return; } catch (e) {}
   fs.writeFileSync(mark, new Date().toISOString());
-  const ps = "$prune=@();" + ok.map(x => "$prune+=,@('" + x.path.replace(/'/g, "''") + "'," + Math.floor(+x.days) + "," + (x.allUsers === true ? "$true" : "$false") + ");").join("");
+  const ps = "$prune=@();" + ok.map(x => "$prune+=,@('" + x.path.replace(/'/g, "''") + "'," + Math.floor(+x.days) + "," + (x.allUsers === true ? "$true" : "$false") + ",'" + (typeof x.match === "string" && /^[\w .\\*-]{1,80}$/.test(x.match) ? x.match : "*") + "');").join("");
   const o = (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + ps + PRUNE_PS], 1800000)).trim();
   enfLog("tỉa định kỳ: " + (o || "không có kết quả").replace(/\r?\n/g, " | "));
   BIG.at = 0; sampleDisk();

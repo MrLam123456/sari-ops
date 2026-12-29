@@ -22,14 +22,17 @@ foreach ($r in $cfg.rooms) {
   Link $n "?room=$($r.id)"; $keep += "$n.lnk"
 }
 Get-ChildItem $out -Filter 'Sari Chat*.lnk' | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Force
-# Don Zalo cho tai khoan nhan vien: moi ngay xoa anh/video/file Zalo PC da tai ve cu hon 7 ngay (ZaloData\media).
-# KHONG dung ZaloData\Database (tin nhan). Chay bang chinh tai khoan nhan vien (may theo doi khong vao duoc thu muc cua ho).
+# Don Zalo cho tai khoan nhan vien (giong tai khoan Admin): moi ngay xoa file cu hon 7 ngay gom anh/video/file da tai ve
+# (ZaloData\media) va tin nhan cua cuoc tro chuyen khong co tin moi 7 ngay (Database\...\Core\Message, 1 file/cuoc).
+# Khong dung file tai khoan/danh ba/cai dat de Zalo khong bi dang xuat. Chay bang chinh tai khoan nhan vien
+# (may theo doi chay quyen Admin khong vao duoc thu muc cua ho).
 $don = @'
 $ErrorActionPreference = 'SilentlyContinue'
-$m = Join-Path $env:APPDATA 'ZaloData\media'; $log = Join-Path $env:LOCALAPPDATA 'SariDonZalo.log'
-if (-not (Test-Path -LiteralPath $m)) { exit }
+$z = Join-Path $env:APPDATA 'ZaloData'; $log = Join-Path $env:LOCALAPPDATA 'SariDonZalo.log'
+if (-not (Test-Path -LiteralPath $z)) { exit }
 $old = (Get-Date).AddDays(-7); $n = 0; $sz = 0
-Get-ChildItem -LiteralPath $m -Recurse -Force -File | Where-Object { $_.LastWriteTime -lt $old } | ForEach-Object { $l = $_.Length; try { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false -ErrorAction Stop; $n++; $sz += $l } catch {} }
+$files = @(Get-ChildItem -LiteralPath (Join-Path $z 'media') -Recurse -Force -File) + @(Get-ChildItem -LiteralPath (Join-Path $z 'Database') -Recurse -Force -File | Where-Object { $_.FullName -like '*\Core\Message\*' })
+$files | Where-Object { $_ -and $_.LastWriteTime -lt $old } | ForEach-Object { $l = $_.Length; try { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false -ErrorAction Stop; $n++; $sz += $l } catch {} }
 Add-Content -LiteralPath $log -Value ("{0:yyyy-MM-dd HH:mm} xoa {1} file Zalo cu hon 7 ngay ({2:N2} GB)" -f (Get-Date), $n, ($sz / 1GB))
 '@
 [IO.File]::WriteAllText((Join-Path $out 'don-zalo.ps1'), ($don -replace "`r?`n", "`r`n"), [Text.Encoding]::ASCII)
@@ -42,7 +45,7 @@ del /q "%D%\Sari Chat*.lnk" >nul 2>&1
 copy /y "%~dp0Sari Chat*.lnk" "%D%\" >nul
 copy /y "%~dp0Sari Chat.lnk" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\" >nul
 echo Da cai Sari Chat len man hinh. Lan sau dang nhap Sari Chat tu mo.
-echo Da bat tu dong don anh/video Zalo cu hon 7 ngay (moi ngay 12:30, giu nguyen tin nhan).
+echo Da bat tu dong don Zalo: moi ngay xoa anh/video/file va tin nhan cu hon 7 ngay.
 start "" "%~dp0Sari Chat.lnk"
 pause
 '@
