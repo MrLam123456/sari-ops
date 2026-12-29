@@ -22,14 +22,27 @@ foreach ($r in $cfg.rooms) {
   Link $n "?room=$($r.id)"; $keep += "$n.lnk"
 }
 Get-ChildItem $out -Filter 'Sari Chat*.lnk' | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Force
+# Don Zalo cho tai khoan nhan vien: moi ngay xoa anh/video/file Zalo PC da tai ve cu hon 7 ngay (ZaloData\media).
+# KHONG dung ZaloData\Database (tin nhan). Chay bang chinh tai khoan nhan vien (may theo doi khong vao duoc thu muc cua ho).
+$don = @'
+$ErrorActionPreference = 'SilentlyContinue'
+$m = Join-Path $env:APPDATA 'ZaloData\media'; $log = Join-Path $env:LOCALAPPDATA 'SariDonZalo.log'
+if (-not (Test-Path -LiteralPath $m)) { exit }
+$old = (Get-Date).AddDays(-7); $n = 0; $sz = 0
+Get-ChildItem -LiteralPath $m -Recurse -Force -File | Where-Object { $_.LastWriteTime -lt $old } | ForEach-Object { $l = $_.Length; try { Remove-Item -LiteralPath $_.FullName -Force -Confirm:$false -ErrorAction Stop; $n++; $sz += $l } catch {} }
+Add-Content -LiteralPath $log -Value ("{0:yyyy-MM-dd HH:mm} xoa {1} file Zalo cu hon 7 ngay ({2:N2} GB)" -f (Get-Date), $n, ($sz / 1GB))
+'@
+[IO.File]::WriteAllText((Join-Path $out 'don-zalo.ps1'), ($don -replace "`r?`n", "`r`n"), [Text.Encoding]::ASCII)
 $cmd = @'
 @echo off
+powershell -NoProfile -Command "$a=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"C:\Sari Chat\don-zalo.ps1\"'; $t=New-ScheduledTaskTrigger -Daily -At 12:30; $s=New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; Register-ScheduledTask -TaskName ('Sari Don Zalo - '+$env:USERNAME) -Action $a -Trigger $t -Settings $s -Force | Out-Null" >nul 2>&1
 set D=%USERPROFILE%\Desktop
 for /f "usebackq tokens=*" %%a in (`powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"`) do set D=%%a
 del /q "%D%\Sari Chat*.lnk" >nul 2>&1
 copy /y "%~dp0Sari Chat*.lnk" "%D%\" >nul
 copy /y "%~dp0Sari Chat.lnk" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\" >nul
 echo Da cai Sari Chat len man hinh. Lan sau dang nhap Sari Chat tu mo.
+echo Da bat tu dong don anh/video Zalo cu hon 7 ngay (moi ngay 12:30, giu nguyen tin nhan).
 start "" "%~dp0Sari Chat.lnk"
 pause
 '@
